@@ -10,7 +10,7 @@ import * as S from "../../screen/src/index.ts";
 import { fine } from "../../screen/test/attacks.ts";
 
 const shop = resolve(import.meta.dirname, "../../../examples/shop/src");
-const good = join(shop, "Checkout.contract.ts"), broken = join(shop, "broken/Checkout.contract.ts");
+const good = join(shop, "Checkout.contract.ts"), broken = join(shop, "../broken/Checkout.contract.ts");
 
 test("the good checkout keeps every rule at every width", async () => {
   const [r] = await checkContracts([good], { root: shop });
@@ -21,7 +21,7 @@ test("the good checkout keeps every rule at every width", async () => {
   assert.equal(r!.shots.length, 6);
 });
 test("the broken checkout loses Cancel on a phone and uses the wrong token", async () => {
-  const [r] = await checkContracts([broken], { root: shop });
+  const [r] = await checkContracts([broken], { root: resolve(shop, "..") });
   const cancel = r!.layout.find(l => l.promise === "cancelVisible")!;
   assert.equal(cancel.ok, false);
   assert.equal(cancel.ranges[0]![0], 320);
@@ -33,7 +33,7 @@ test("drawing twice gives the same picture, pixel for pixel", async () => {
   const light = a!.shots.find(s => s.look === "ready" && s.theme === "light")!, hover = a!.shots.find(s => s.look === "readyHover")!;
   assert.ok(hover && light);
 });
-test("finds every contract", () => assert.equal(findContracts(shop).length, 2));
+test("finds every contract", () => assert.equal(findContracts(resolve(shop, "..")).length, 2));
 
 // The page draws a checked screen where the layout rules say. Chrome has to agree.
 let browser: Browser, page: Page;

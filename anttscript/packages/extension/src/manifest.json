@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "AnTTScript for pull requests",
+  "version": "0.0.1",
+  "description": "Shows each look before and after, beside the contract line that names it.",
+  "host_permissions": ["https://github.com/*", "https://raw.githubusercontent.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://github.com/*"], "js": ["content.js"], "run_at": "document_idle" }]
+}

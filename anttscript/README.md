@@ -3,7 +3,7 @@
 Typed promises for UI. You write what a screen must always do as ordinary TypeScript calls, and a checker holds the screen to them before anyone sees it.
 
 ```sh
-./start          # installs, then opens the demo at http://localhost:4321
+sh start         # installs, then opens the demo at http://localhost:4321
 ```
 
 You need Node 22.18 or newer. The demo works with no AI. To let Claude build the screens, run `ant auth login`, or set `ANTHROPIC_API_KEY` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)). `ANTT_MODEL` picks another model.
@@ -57,6 +57,22 @@ npx antt strip file.ts                         # the file with its promises remo
 
 `antt check` ends with 0 when all was kept, 1 when something broke, 2 when something couldn't be checked, and 3 when a changed picture waits for a person.
 
+## Pull requests
+
+[`anttscript.yml`](.github/workflows/anttscript.yml) runs on each pull request. It draws every look from the merge base and from the new commit, in one job and one browser, and posts one comment with the pictures, the exact tokens, the widths and the promises.
+
+- **Any difference waits for a person.** The `AnTTScript` status stays pending until someone who didn't write the change approves that exact commit. Bots never count, and neither do accounts listed in the `ANTT_AGENTS` repository variable. Make the status required in branch protection.
+- **No pile of pictures.** They sit in one commit on a branch like `antt/pr-12`, replaced each time and deleted when the pull request closes.
+- **What it trusts.** The pull request's own job writes the report, so someone who can change `packages/checker` or the workflows can fake one. Give those paths a code owner.
+
+The Chrome extension puts before, after and difference under the matching line of the contract file, and keeps the whole report in a panel. It only reads.
+
+```sh
+npm run extension    # then chrome://extensions, Developer mode, Load unpacked, packages/extension/dist
+```
+
+It isn't in any store. Its placement was tested on copies of GitHub's diff table written by hand, not on the live site.
+
 ## What "checked" means
 
 **Checked** means tested, case by case. **Proved** is used only for what the prover in `packages/prover` proves.
@@ -79,6 +95,7 @@ Trusted: the browser, the checker, the layout rules, the letter widths read from
 | `packages/anttscript` | The typed promises, and five layout parts for React |
 | `packages/screen` | Generated screens: the format, the layout, the promises and the check |
 | `packages/checker` | `antt`: behavior, styles, every width, pictures and reports |
+| `packages/extension` | The Chrome extension for pull requests |
 | `apps/checkout-demo` | The demo |
 | `examples/shop` | Code that keeps its promises, and the same code with the bug in `broken/` |
 

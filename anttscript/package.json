@@ -38,6 +38,7 @@
     "types": "tsc -p .",
     "metrics": "node packages/screen/scripts/build-metrics.mjs",
     "tokens": "node packages/anttscript/scripts/build-css.mjs",
-    "picture": "node packages/screen/scripts/picture.mjs"
+    "picture": "node packages/screen/scripts/picture.mjs",
+    "extension": "npm run -s build -w @antt/extension"
   }
 }

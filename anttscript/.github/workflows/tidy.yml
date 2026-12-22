@@ -1,0 +1,10 @@
+name: Tidy report branches
+on: { pull_request: { types: [closed] } }
+permissions: { contents: write }
+jobs:
+  tidy:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", PR: "${{ github.event.pull_request.number }}", REPO: "${{ github.repository }}" }
+        run: gh api -X DELETE "repos/$REPO/git/refs/heads/antt/pr-$PR" || echo "no report branch"

@@ -1,7 +1,7 @@
 // Three mistakes that compile: the fee can't shrink and pushes Cancel off a
 // phone, Pay uses the wrong token, and a raw style slips past the tokens.
 import { Button, Row, Text } from "anttscript/layout";
-import type { CheckoutProps } from "../Checkout.tsx";
+import type { CheckoutProps } from "../src/Checkout.tsx";
 
 export function BrokenCheckout({ title, feeCents, busy = false }: CheckoutProps) {
   return (

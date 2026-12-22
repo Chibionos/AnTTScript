@@ -40,7 +40,7 @@ for (const f of ["gallery", "search", "order", "profile"]) {
     assert.ok(r.outcomes.length > 0 && r.outcomes.every(o => o.status === "checked" && o.cases > 0), JSON.stringify(r.outcomes));
   });
   test(`catches the bug: ${f}`, async () => {
-    const r = await checkBehavior(join(shop, `broken/${f}.ts`));
+    const r = await checkBehavior(join(shop, `../broken/${f}.ts`));
     assert.deepEqual(r.problems, []);
     assert.ok(r.outcomes.length > 0 && r.outcomes.every(o => o.status === "broken" && o.example), JSON.stringify(r.outcomes));
   });
@@ -100,7 +100,7 @@ for (const [name, code, want] of lints) test(`refuses ${name}`, async () => {
   assert.ok(r.problems.some(p => want.test(p.message)), JSON.stringify(r.problems));
 });
 test("a raw style beside token components is refused", () => {
-  const bad = join(shop, "broken/Checkout.tsx"), good = join(shop, "Checkout.tsx");
+  const bad = join(shop, "../broken/Checkout.tsx"), good = join(shop, "Checkout.tsx");
   assert.equal(rawStyles(parse(bad, readFileSync(bad, "utf8"))).length, 1);
   assert.equal(rawStyles(parse(good, readFileSync(good, "utf8"))).length, 0);
 });

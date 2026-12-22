@@ -1,6 +1,6 @@
 # Working on AnTTScript
 
-- `./start` runs the demo. `npm test` before every commit. `npm run test:browser` needs Chromium.
+- `sh start` runs the demo. `npm test` before every commit. `npm run test:browser` needs Chromium.
 - Say "checked" for what is tested. Say "proved" only for what `packages/prover` proves.
 - A case the tools can't try is reported as "not checked". It must never read as a pass.
 - Every new promise needs a test with a bad case it refuses and a good case it accepts.

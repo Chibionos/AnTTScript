@@ -1,0 +1,85 @@
+name: AnTTScript
+on:
+  push: { branches: [main] }
+  pull_request:
+  pull_request_review: { types: [submitted, dismissed] }
+permissions: { contents: read }
+concurrency:
+  group: antt-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    if: github.event_name != 'pull_request_review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: demo-pictures, path: .antt/demo, include-hidden-files: true, if-no-files-found: ignore, retention-days: 14 }
+
+  # Runs the pull request's code with a read-only token and no secrets.
+  report:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.head.sha }}", fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check every promise and draw each look before and after
+        env: { BASE: "${{ github.event.pull_request.base.sha }}" }
+        # 1 is "something broke" and 3 is "waits for a person". The next job turns both into a status.
+        run: |
+          code=0; npx antt check examples/shop/src --base "$(git merge-base "$BASE" HEAD)" || code=$?
+          [ "$code" -eq 0 ] || [ "$code" -eq 1 ] || [ "$code" -eq 3 ]
+      - uses: actions/upload-artifact@v4
+        with: { name: antt-report, path: .antt/report, include-hidden-files: true, retention-days: 14 }
+
+  # Runs the base branch's code, and reads the report as data.
+  publish:
+    needs: report
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, pull-requests: write, statuses: write }
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      ANTT_PR: ${{ github.event.pull_request.number }}
+      ANTT_SHA: ${{ github.event.pull_request.head.sha }}
+      ANTT_AGENTS: ${{ vars.ANTT_AGENTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.base.sha }}", persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with: { name: antt-report, path: "${{ runner.temp }}/report" }
+      - run: node packages/checker/bin/ci.mjs publish "$RUNNER_TEMP/report"
+
+  approval:
+    if: github.event_name == 'pull_request_review' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions: { contents: read, pull-requests: read, statuses: write }
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      ANTT_PR: ${{ github.event.pull_request.number }}
+      ANTT_SHA: ${{ github.event.pull_request.head.sha }}
+      ANTT_AGENTS: ${{ vars.ANTT_AGENTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.base.sha }}", persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - run: node packages/checker/bin/ci.mjs review
