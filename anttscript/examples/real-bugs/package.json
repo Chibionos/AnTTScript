@@ -1,0 +1,6 @@
+{
+  "name": "real-bugs-example",
+  "private": true,
+  "type": "module",
+  "dependencies": { "anttscript": "*" }
+}

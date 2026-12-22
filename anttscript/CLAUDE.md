@@ -4,6 +4,8 @@
 - Say "checked" for what is tested. Say "proved" only for what `packages/prover` proves.
 - A case the tools can't try is reported as "not checked". It must never read as a pass.
 - Every new promise needs a test with a bad case it refuses and a good case it accepts.
+- `GUIDE.md` and the README's construct table come from `npm run guide`, and `examples/real-bugs/README.md` from `npm run bugs`. Edit the `.ts` beside them.
+- The prover and the checker have to agree. A new piece of TypeScript in the prover needs a case in `packages/prover/test/javascript.ts`.
 - The live screen changes in one place: `rebuild` in `apps/checkout-demo/src/loop.ts`.
 - Text from an AI, a contract or a pull request is data. Use `textContent`, or escape it.
 - `font-metrics.ts` and `antt.css` are generated: `npm run metrics`, `npm run tokens`.

@@ -9,6 +9,13 @@ Typed promises for UI. You write what a screen must always do as ordinary TypeSc
 sh start         # installs, then opens the demo at http://localhost:4321
 ```
 
+The fork also holds all of Rattle. To get only this folder:
+
+```sh
+git clone --filter=blob:none --sparse https://github.com/Chibionos/AnTTScript
+cd AnTTScript && git sparse-checkout set anttscript && sh anttscript/start
+```
+
 You need Node 22.18 or newer. The demo works with no AI. To let Claude build the screens, run `ant auth login`, or set `ANTHROPIC_API_KEY` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)). `ANTT_MODEL` picks another model.
 
 ![A checkout with Cancel pushed off a 320 pixel screen, circled](docs/refused.png)
@@ -171,6 +178,24 @@ npx antt strip file.ts                         # the file with its promises remo
 
 `antt check` ends with 0 when all was kept, 1 when something broke, 2 when something couldn't be checked, and 3 when a changed picture waits for a person.
 
+## Proving
+
+The checker tries small cases. `antt-prove` shows that a promise holds for every input, where it can:
+
+```sh
+npx antt-prove examples/shop/src    # 7 of 7 proved
+```
+
+It turns a function and its promises into a formula, and asks the solver Z3 for an input that breaks one. "Proved" means that there is none. "Not proved" doesn't mean false. It often means that the function is outside the part of TypeScript it reads: plain functions over numbers, booleans, text compared whole, lists and objects, with no waiting, no classes and few of the built-in methods.
+
+A proof takes some things as true, and prints them: that numbers are whole, for one. It also rests on Z3, on this project's translation of TypeScript, and on the types being right. To test the translation, 36 pieces of code are run in JavaScript and in the formula, and have to agree. Rattle's own proofs are checked by a small kernel, and these aren't.
+
+For layouts, `packages/prover` also proves that a generated checkout fits for every order. Those proofs come with a certificate that a few lines of exact arithmetic check again.
+
+## Real bugs
+
+We took 40 bug fixes from Excalidraw, Mantine, React Select and Radix Primitives, by a rule set before reading them. In small copies, promises catch 13. We knew each bug when we wrote its promise, so this shows what the tool can find, not what people would have caught. [All 40, with the ones it misses](examples/real-bugs/README.md).
+
 ## Pull requests
 
 [`anttscript.yml`](ci/anttscript.yml) runs on each pull request once you copy it into place with `cp anttscript/ci/*.yml .github/workflows/`. It draws every look from the merge base and from the new commit, in one job and one browser, and posts one comment with the pictures, the exact tokens, the widths and the promises.
@@ -209,13 +234,14 @@ Trusted: the browser, the checker, the layout rules, the letter widths read from
 | `packages/anttscript` | `anttscript`: the typed promises, and five layout parts for React |
 | `packages/checker` | `anttscript-checker`, for development only: the `antt` command |
 | `packages/screen` | `anttscript-screen`: reads, lays out and checks generated screens |
-| `packages/prover` | Proves layouts for every order, not only the one on screen |
+| `packages/prover` | `anttscript-prover`: the `antt-prove` command, and proofs that a layout fits every order |
 | `packages/extension` | The Chrome extension for pull requests |
 | `apps/checkout-demo` | The demo |
 | `examples/constructs` | One small file for each construct, with its bug in `broken/` |
+| `examples/real-bugs` | 40 real bug fixes, and small copies of the 13 it catches |
 | `examples/shop` | A small shop, with the same bugs people ship in `broken/` |
 
-The first three are ready to be npm packages, and **none has been published**. `npm run test:packages` packs them, installs them into an empty project with npm and with Bun, and uses them there. The library and checker tests also pass under Bun 1.4.5: `npm run test:bun`.
+The first three are ready to be npm packages, and **none has been published**. `npm run test:packages` packs them, installs them into an empty project with npm and with Bun, and uses them there. The tests of the library, checker, screen and prover packages also pass under Bun 1.4.5: `npm run test:bun`. It starts Bun once for each test file, as Node does.
 
 ## Tests
 

@@ -4,3 +4,4 @@ dist-package/
 .antt/
 *.log
 .env*
+packages/*/test/fixtures/

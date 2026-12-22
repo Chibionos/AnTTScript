@@ -30,7 +30,8 @@ export function solver(): Promise<Solver> {
         turn = mine.catch(() => null);
         return mine;
       },
-      stop() { (em as { PThread?: { terminateAllThreads(): void } }).PThread?.terminateAllThreads(); },
+      // The next question starts a new Z3, because this one can't answer any more.
+      stop() { ready = null; (em as { PThread?: { terminateAllThreads(): void } }).PThread?.terminateAllThreads(); },
     };
   })());
 }
