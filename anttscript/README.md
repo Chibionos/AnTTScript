@@ -2,6 +2,9 @@
 
 Typed promises for UI. You write what a screen must always do as ordinary TypeScript calls, and a checker holds the screen to them before anyone sees it.
 
+> [!NOTE]
+> This is an independent project. It isn't made, reviewed or endorsed by Anthropic. It lives in a fork of [Rattle](../README.md), whose ideas it borrows, and it changes none of Rattle's code. Rattle and AnTT are Anthropic's, under [their licence](../LICENSE) and [notices](../NOTICE). **No licence has been chosen for this folder yet.**
+
 ```sh
 sh start         # installs, then opens the demo at http://localhost:4321
 ```
@@ -59,7 +62,7 @@ npx antt strip file.ts                         # the file with its promises remo
 
 ## Pull requests
 
-[`anttscript.yml`](.github/workflows/anttscript.yml) runs on each pull request. It draws every look from the merge base and from the new commit, in one job and one browser, and posts one comment with the pictures, the exact tokens, the widths and the promises.
+[`anttscript.yml`](ci/anttscript.yml) runs on each pull request once you copy it into place with `cp anttscript/ci/*.yml .github/workflows/`. It draws every look from the merge base and from the new commit, in one job and one browser, and posts one comment with the pictures, the exact tokens, the widths and the promises.
 
 - **Any difference waits for a person.** The `AnTTScript` status stays pending until someone who didn't write the change approves that exact commit. Bots never count, and neither do accounts listed in the `ANTT_AGENTS` repository variable. Make the status required in branch protection.
 - **No pile of pictures.** They sit in one commit on a branch like `antt/pr-12`, replaced each time and deleted when the pull request closes.

@@ -26,6 +26,10 @@ export function sources(dir: string): string[] {
   });
 }
 
+function repoRoot(dir: string): string {
+  try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: statSync(dir).isFile() ? dirname(dir) : dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return process.cwd(); }
+}
+
 export async function main(argv: string[], say: (s: string) => void = console.log): Promise<number> {
   const flags = new Map<string, string | true>(), words: string[] = [];
   for (let i = 0; i < argv.length; i++) {
@@ -65,20 +69,24 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
     let before: ContractResult[] = [], again: ContractResult[] = [];
     if (flags.has("--base")) {
       const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8" }).trim(), top = git("rev-parse", "--show-toplevel");
+      // The packages may sit in a folder of a larger repo, so the old copy borrows the nearest ones.
+      let packages = dir;
+      while (packages !== top && !existsSync(join(packages, "node_modules"))) packages = dirname(packages);
       base = git("rev-parse", "--verify", "--end-of-options", `${flags.get("--base")}^{commit}`);
       head = git("rev-parse", "HEAD");
-      const copy = join(top, ".antt", `base-${base.slice(0, 10)}`), there = join(copy, relative(top, dir));
+      const copy = join(packages, ".antt", `base-${base.slice(0, 10)}`), there = join(copy, relative(top, dir)), borrowed = join(copy, relative(top, packages), "node_modules");
       if (!existsSync(copy)) git("worktree", "add", "--detach", copy, base);
       try {
-        if (!existsSync(join(copy, "node_modules"))) symlinkSync(join(top, "node_modules"), join(copy, "node_modules"));
+        if (existsSync(join(copy, relative(top, packages))) && !existsSync(borrowed)) symlinkSync(join(packages, "node_modules"), borrowed);
         const old = existsSync(there) ? findContracts(there) : [];
         before = await checkContracts(old, { root: there, layout: false });
         again = await checkContracts(old, { root: there, layout: false });
-      } finally { rmSync(join(copy, "node_modules"), { force: true }); git("worktree", "remove", "--force", copy); }
+      } finally { rmSync(borrowed, { force: true }); git("worktree", "remove", "--force", copy); }
     }
     files = now.map(r => fileReport(r, before.find(b => b.file === r.file) ?? null, again.find(b => b.file === r.file) ?? null, (name, png) => writeFileSync(join(out, name), png)));
   }
-  const root = process.cwd(), rel = <T extends { file: string }>(o: T): T => ({ ...o, file: relative(root, o.file) });
+  // GitHub names files from the top of the repo, so the report does too.
+  const root = repoRoot(dir), rel = <T extends { file: string }>(o: T): T => ({ ...o, file: relative(root, o.file) });
   const report = finish({ base, head, browser, contracts: files.map(f => ({ ...f, file: relative(root, resolve(dir, f.file)) })), behavior: behavior.map(rel), problems: problems.map(rel) });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
@@ -98,7 +106,7 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
     for (const l of c.looks.filter(l => l.status !== "same" && base)) say(`? ${c.file}:${l.line}  ${l.look} (${l.theme}) is ${l.status}${l.changedPixels ? `, ${l.changedPixels.toLocaleString("en-US")} pixels` : ""}`);
   }
   if (contracts.length && !browser) say(`– ${contracts.length} contracts not checked: ${wantsBrowser ? "Chromium isn't installed. Run: npx playwright install chromium" : "--no-browser was set"}`);
-  say(`\n${headline(report)}\n${relative(root, join(out, "index.html"))}`);
+  say(`\n${headline(report)}\n${relative(process.cwd(), join(out, "index.html"))}`);
   // 0: all kept. 1: something broke. 2: something wasn't checked. 3: waiting for a person.
   return report.broken ? 1 : !browser && wantsBrowser ? 2 : report.needsApproval ? 3 : 0;
 }

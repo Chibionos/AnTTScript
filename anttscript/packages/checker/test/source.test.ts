@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "ts-ast";
 import { checkBehavior, rawStyles, parse, strip } from "../src/index.ts";
@@ -10,6 +10,7 @@ const run = (file: string, text: string) => ts.transpileModule(text, { compilerO
 
 /** Writes a file, checks it and cleans up. */
 async function given(text: string) {
+  mkdirSync(join(import.meta.dirname, "fixtures"), { recursive: true });
   const dir = mkdtempSync(join(import.meta.dirname, "fixtures/tmp-"));
   try { const f = join(dir, "it.ts"); writeFileSync(f, text); return await checkBehavior(f); } finally { rmSync(dir, { recursive: true }); }
 }

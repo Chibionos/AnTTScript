@@ -1,5 +1,5 @@
-name: Tidy report branches
-on: { pull_request: { types: [closed] } }
+name: AnTTScript tidy report branches
+on: { pull_request: { types: [closed], paths: ["anttscript/**"] } }
 permissions: { contents: write }
 jobs:
   tidy:

@@ -1,7 +1,13 @@
 #!/usr/bin/env sh
-# Everything needed after a clone: installs what's locked, then opens the demo.
+# `sh start` installs what's locked and opens the demo.
+# `sh start test` runs every test, with the browser ones in a real Chromium.
 set -e
 cd "$(dirname "$0")"
 node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<22||(a===22&&b<18)) { console.error("Node 22.18 or newer is needed, and this is "+process.version); process.exit(1) }'
 [ -d node_modules/@antt ] || npm ci --no-audit --no-fund
+if [ "${1:-demo}" = test ]; then
+  npm test
+  npx playwright install chromium
+  exec npm run test:browser
+fi
 exec npm run -s demo

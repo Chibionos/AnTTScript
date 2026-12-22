@@ -1,9 +1,11 @@
 name: AnTTScript
 on:
-  push: { branches: [main] }
-  pull_request:
+  push: { branches: [main, anttscript], paths: ["anttscript/**", ".github/workflows/anttscript*.yml"] }
+  pull_request: { paths: ["anttscript/**", ".github/workflows/anttscript*.yml"] }
   pull_request_review: { types: [submitted, dismissed] }
 permissions: { contents: read }
+# Our code is one folder of a large repo, so each job fetches only that folder.
+defaults: { run: { working-directory: anttscript } }
 concurrency:
   group: antt-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -15,15 +17,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with: { sparse-checkout: anttscript, filter: "blob:none" }
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 22, cache: npm, cache-dependency-path: anttscript/package-lock.json }
       - run: npm ci
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: demo-pictures, path: .antt/demo, include-hidden-files: true, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: demo-pictures, path: anttscript/.antt/demo, include-hidden-files: true, if-no-files-found: ignore, retention-days: 14 }
 
   # Runs the pull request's code with a read-only token and no secrets.
   report:
@@ -32,9 +35,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.event.pull_request.head.sha }}", fetch-depth: 0, persist-credentials: false }
+        with: { ref: "${{ github.event.pull_request.head.sha }}", fetch-depth: 0, persist-credentials: false, sparse-checkout: anttscript, filter: "blob:none" }
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 22, cache: npm, cache-dependency-path: anttscript/package-lock.json }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Check every promise and draw each look before and after
@@ -44,9 +47,10 @@ jobs:
           code=0; npx antt check examples/shop/src --base "$(git merge-base "$BASE" HEAD)" || code=$?
           [ "$code" -eq 0 ] || [ "$code" -eq 1 ] || [ "$code" -eq 3 ]
       - uses: actions/upload-artifact@v4
-        with: { name: antt-report, path: .antt/report, include-hidden-files: true, retention-days: 14 }
+        with: { name: antt-report, path: anttscript/.antt/report, include-hidden-files: true, retention-days: 14 }
 
-  # Runs the base branch's code, and reads the report as data.
+  # Runs the base branch's code, and reads the report as data. A pull request
+  # that adds AnTTScript itself has no such code to run, so it gets no comment.
   publish:
     needs: report
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -59,13 +63,20 @@ jobs:
       ANTT_AGENTS: ${{ vars.ANTT_AGENTS }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.event.pull_request.base.sha }}", persist-credentials: false }
+        with: { ref: "${{ github.event.pull_request.base.sha }}", persist-credentials: false, sparse-checkout: anttscript, filter: "blob:none" }
+      - id: base
+        working-directory: .
+        run: if [ -f anttscript/package-lock.json ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::The base branch has no AnTTScript yet, so no report is posted."; fi
       - uses: actions/setup-node@v4
+        if: steps.base.outputs.ready
         with: { node-version: 22 }
-      - run: npm ci --ignore-scripts
+      - if: steps.base.outputs.ready
+        run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
+        if: steps.base.outputs.ready
         with: { name: antt-report, path: "${{ runner.temp }}/report" }
-      - run: node packages/checker/bin/ci.mjs publish "$RUNNER_TEMP/report"
+      - if: steps.base.outputs.ready
+        run: node packages/checker/bin/ci.mjs publish "$RUNNER_TEMP/report"
 
   approval:
     if: github.event_name == 'pull_request_review' && github.event.pull_request.head.repo.full_name == github.repository
@@ -78,8 +89,14 @@ jobs:
       ANTT_AGENTS: ${{ vars.ANTT_AGENTS }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.event.pull_request.base.sha }}", persist-credentials: false }
+        with: { ref: "${{ github.event.pull_request.base.sha }}", persist-credentials: false, sparse-checkout: anttscript, filter: "blob:none" }
+      - id: base
+        working-directory: .
+        run: if [ -f anttscript/package-lock.json ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::The base branch has no AnTTScript yet, so no report is posted."; fi
       - uses: actions/setup-node@v4
+        if: steps.base.outputs.ready
         with: { node-version: 22 }
-      - run: npm ci --ignore-scripts
-      - run: node packages/checker/bin/ci.mjs review
+      - if: steps.base.outputs.ready
+        run: npm ci --ignore-scripts
+      - if: steps.base.outputs.ready
+        run: node packages/checker/bin/ci.mjs review
