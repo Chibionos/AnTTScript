@@ -1,0 +1,12 @@
+{
+  "name": "@antt/checkout-demo",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node server.ts",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": { "@antt/screen": "*", "@anthropic-ai/sdk": "1.24.0" }
+}

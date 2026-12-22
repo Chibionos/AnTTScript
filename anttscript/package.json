@@ -28,5 +28,16 @@
     "react-dom": "^19.3.1",
     "ts-ast": "npm:typescript@^6.0.3",
     "typescript": "^7.1.2"
+  },
+  "scripts": {
+    "demo": "npm start -w @antt/checkout-demo",
+    "check": "antt check examples/shop/src",
+    "test": "npm run types && npm run test:fast",
+    "test:fast": "node --test --test-force-exit \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
+    "test:browser": "node --test --test-force-exit \"packages/*/browser-test/*.test.ts\" \"apps/*/browser-test/*.test.ts\"",
+    "types": "tsc -p .",
+    "metrics": "node packages/screen/scripts/build-metrics.mjs",
+    "tokens": "node packages/anttscript/scripts/build-css.mjs",
+    "picture": "node packages/screen/scripts/picture.mjs"
   }
 }

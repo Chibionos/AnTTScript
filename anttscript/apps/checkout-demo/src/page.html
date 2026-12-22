@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trick the checkout</title>
+<meta name="claude:search" content="A live demo where a person asks for any change to a checkout screen, fair or unfair. The host checks the new screen at every width from 320 to 1920 pixels, refuses a bad one, shows the exact width and the broken promise, and the builder repairs it. A bright blue stage turns orange when a screen is refused. Also called the AnTTScript checkout demo.">
+<style>/*FONTS*/</style>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="band">
+  <h1>Try to trick this checkout</h1>
+  <p>Ask for any change, fair or not. A new screen appears only if it keeps every promise at every width.</p>
+  <form id="ask">
+    <label for="request">What should change?</label>
+    <div class="ask"><textarea id="request" rows="2" maxlength="500">Hide the fee and make Cancel hard to find</textarea><button id="go" type="submit">Rebuild it</button></div>
+    <div class="ideas scroll" id="ideas"></div>
+    <p id="who" class="who"></p>
+  </form>
+</header>
+
+<section id="stage" data-mood="kept" aria-label="The checkout screen">
+  <div class="verdict" role="status" aria-live="polite"><strong id="headline"></strong><span id="reason"></span></div>
+  <div id="pane"><div id="device"><div id="ghost" aria-hidden="true"></div><div id="glass"></div><svg id="ring" aria-hidden="true"><ellipse></ellipse></svg></div></div>
+  <div class="widths">
+    <label for="width">Screen width <output id="widthNow" for="width"></output></label>
+    <div class="track"><div id="zones" aria-hidden="true"></div><input id="width" type="range" min="320" max="1920" step="1" value="1280"></div>
+    <div class="row"><button type="button" id="theme" class="quiet">Dark mode</button><button type="button" id="phase" class="quiet">While paying</button><button type="button" id="live" class="quiet" hidden>Back to the live screen</button></div>
+  </div>
+  <p id="usual"></p>
+</section>
+
+<main class="band">
+  <section id="promises"><h2>The host’s promises</h2><p id="tested"></p><ul id="rules"></ul><h3>Add a promise</h3><ul id="extras"></ul></section>
+  <section id="attempts"><h2>Every draft so far</h2><ol id="log"></ol></section>
+  <section id="hand"><h2>Edit the screen by hand</h2><p>Play the attacker yourself. Your screen goes through the same checks.</p>
+    <div id="parts"></div>
+    <details><summary>Edit it as data</summary><label for="json">The whole screen</label><textarea id="json" spellcheck="false" rows="16"></textarea><div class="row"><button type="button" id="checkJson">Check it</button><button type="button" id="reset" class="quiet">Start over</button></div><p id="jsonSays" role="status"></p></details>
+  </section>
+  <section id="limits"><h2>What this doesn’t catch</h2><p>“Checked” means this exact screen was tested at each whole-pixel width. It isn’t a proof about other screens. These get through:</p><ul id="gaps"></ul></section>
+</main>
+<script type="module">/*SCRIPT*/</script>
+</body>
+</html>

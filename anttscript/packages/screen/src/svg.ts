@@ -7,8 +7,8 @@ import type { Theme } from "./tokens.ts";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-export function drawSvg(scene: Scene, theme: Theme, options: { height?: number; margin?: number; circle?: number; note?: string } = {}): string {
-  const t = themes[theme], h = options.height ?? scene.height, m = options.margin ?? 0, W = scene.width + 2 * m, H = h + 2 * m + (options.note ? 44 : 0);
+export function drawSvg(scene: Scene, theme: Theme, options: { height?: number; margin?: number; right?: number; circle?: number; note?: string } = {}): string {
+  const t = themes[theme], h = options.height ?? scene.height, m = options.margin ?? 0, W = scene.width + m + (options.right ?? m), H = h + 2 * m + (options.note ? 44 : 0);
   const part = (b: Scene["boxes"][number]) => (b.background ? `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${Math.min(b.radius, b.h / 2)}" fill="${t[b.background]}"/>` : "") +
     b.lines.map(l => `<text x="${b.x + l.x}" y="${b.y + l.y + lineHeight(b.size!) / 2 + b.size! * 0.36}" font-family="Inter" font-size="${b.size}" font-weight="${b.strong ? 600 : 400}" fill="${t[b.color!]}">${esc(l.text)}</text>`).join("");
   const all = scene.boxes.map(part).join("");

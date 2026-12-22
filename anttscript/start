@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# Everything needed after a clone: installs what's locked, then opens the demo.
+set -e
+cd "$(dirname "$0")"
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<22||(a===22&&b<18)) { console.error("Node 22.18 or newer is needed, and this is "+process.version); process.exit(1) }'
+[ -d node_modules/@antt ] || npm ci --no-audit --no-fund
+exec npm run -s demo
