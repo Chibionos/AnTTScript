@@ -40,7 +40,7 @@ export function build(p) {
   }
   const own = deps => deps && Object.fromEntries(Object.entries(deps).map(([k, v]) => [k, versions[k] ?? v]));
   writeFileSync(join(to, "package.json"), JSON.stringify({
-    name: m.name, version: m.version, private: true, description: m.description, license: "UNLICENSED", type: "module",
+    name: m.name, version: m.version, private: true, description: m.description, license: "Apache-2.0", type: "module",
     ...(m.bin ? { bin: m.bin } : {}), exports: Object.fromEntries([...Object.entries(m.exports).map(([k, v]) => [k, entry(v)]), ["./package.json", "./package.json"]]),
     types: types(typeof m.exports["."] === "string" ? m.exports["."] : m.exports["."].default),
     files: ["dist", ...(p.bin ? ["bin"] : [])], sideEffects: m.sideEffects ?? false, engines: { node: ">=22.18" },

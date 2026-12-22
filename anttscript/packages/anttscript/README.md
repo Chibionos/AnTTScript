@@ -14,4 +14,4 @@ export function remove(g: Gallery, i: number): Gallery {
 
 The promises are checked by `anttscript-checker`, which you install for development only. React is needed for `anttscript/layout`, and for nothing else.
 
-This is an independent project. It isn't made or endorsed by Anthropic. No licence has been chosen for it yet.
+This is an independent project. It isn't made or endorsed by Anthropic. It is licensed under the Apache License 2.0.

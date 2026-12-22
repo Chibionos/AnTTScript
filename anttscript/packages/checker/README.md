@@ -11,4 +11,4 @@ Functions and data are tried on small inputs made from their types. Layout, styl
 
 **Checked** means tested. It isn't a proof.
 
-This is an independent project. It isn't made or endorsed by Anthropic. No licence has been chosen for it yet.
+This is an independent project. It isn't made or endorsed by Anthropic. It is licensed under the Apache License 2.0.

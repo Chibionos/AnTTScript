@@ -3,7 +3,7 @@
 Typed promises for UI. You write what a screen must always do as ordinary TypeScript calls, and a checker holds the screen to them before anyone sees it.
 
 > [!NOTE]
-> This is an independent project. It isn't made, reviewed or endorsed by Anthropic. It lives in a fork of [Rattle](../README.md), whose ideas it borrows, and it changes none of Rattle's code. Rattle and AnTT are Anthropic's, under [their licence](../LICENSE) and [notices](../NOTICE). **No licence has been chosen for this folder yet.**
+> This is an independent project. It isn't made, reviewed or endorsed by Anthropic. It lives in a fork of [Rattle](../README.md), whose ideas it borrows, and it changes none of Rattle's code. Rattle and AnTT are Anthropic's, under [their licence](../LICENSE) and [notices](../NOTICE). This folder is under the [Apache License 2.0](LICENSE) too, with its own [notice](NOTICE).
 
 ```sh
 sh start         # installs, then opens the demo at http://localhost:4321

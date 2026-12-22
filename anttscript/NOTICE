@@ -1,0 +1,12 @@
+AnTTScript
+Copyright 2026 The AnTTScript authors
+
+This is an independent project. It isn't made, reviewed or endorsed by Anthropic.
+
+Its ideas come from Rattle, Copyright 2026 Anthropic PBC, licensed under the
+Apache License, Version 2.0. GUIDE.md and guide/constructs.ts quote short pieces
+of Rattle's documentation and code to compare the two. Rattle's own LICENSE and
+NOTICE are at the top of this repository and are unchanged.
+
+The checker and the checkout demo use the Inter and Schibsted Grotesk typefaces,
+which come from their npm packages under the SIL Open Font License 1.1.

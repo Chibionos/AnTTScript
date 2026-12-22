@@ -1,8 +1,14 @@
 {
   "name": "anttscript-extension",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node --test \"test/*.test.ts\"" },
-  "dependencies": { "anttscript-checker": "*" }
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "anttscript-checker": "*"
+  }
 }
