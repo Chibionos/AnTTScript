@@ -1,0 +1,20 @@
+{
+  "name": "@antt/prover",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "antt-prove": "./bin/antt-prove.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-force-exit \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@antt/checker": "*",
+    "@antt/screen": "*",
+    "z3-solver": "5.5.0"
+  }
+}
