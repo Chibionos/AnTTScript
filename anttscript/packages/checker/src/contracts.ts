@@ -2,12 +2,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
+import type { Frame, Page } from "playwright";
 import ts from "ts-ast";
 import { browserFile, cssPath, fontFile, here, packagesNearby } from "./paths.ts";
 import { lineOf, parse } from "./source.ts";
 
 export type Range = [number, number];
-export interface LayoutResult { promise: string; line: number; look: string; ok: boolean; ranges: Range[]; widths: number; sizes: Record<string, number>; why?: string }
+export interface LayoutResult { promise: string; line: number; look: string; theme: string; ok: boolean; ranges: Range[]; widths: number; sizes: Record<string, number>; why?: string }
 export interface StyleResult { part: string; line: number; ok: boolean; look: string; theme: string; why?: string }
 export interface Shot { look: string; theme: string; width: number; line: number; png: Buffer }
 export interface ContractResult { file: string; layout: LayoutResult[]; styles: StyleResult[]; shots: Shot[]; problems: string[] }
@@ -60,6 +61,14 @@ export function defaultCss(): string {
 
 export interface CheckOptions { root?: string; css?: string; shots?: boolean; layout?: boolean; only?: { look?: string } }
 
+/** Draws one look in one theme, with the pointer and the focus where the look wants them. */
+async function draw(page: Page, inner: Page | Frame, file: string, look: string, theme: string, l: { hover?: string; focus?: string }): Promise<void> {
+  await page.mouse.move((page.viewportSize()?.width ?? 1) - 1, 899);
+  await inner.evaluate(([f, n, t]) => (window as any).antt.mount(f, n, t), [file, look, theme]);
+  if (l.hover) await inner.hover(`[data-part="${l.hover}"]`, { timeout: 2000 });
+  if (l.focus) await inner.focus(`[data-part="${l.focus}"]`, { timeout: 2000 });
+}
+
 /** Needs Playwright's Chromium. Says so when it is missing, and never passes without it. */
 export async function checkContracts(files: string[], options: CheckOptions = {}): Promise<ContractResult[]> {
   const root = options.root ?? process.cwd();
@@ -102,11 +111,8 @@ export async function checkContracts(files: string[], options: CheckOptions = {}
       const named = new Set<string>();
       for (const [look, l] of looks) for (const theme of l.themes) {
         await flat.setViewportSize({ width: l.width, height: 900 });
-        await flat.mouse.move(0, 899);
-        await flat.evaluate(([f, n, t]) => (window as any).antt.mount(f, n, t), [file, look, theme]);
+        await draw(flat, flat, file, look, theme, l);
         for (const p of (await flat.evaluate("antt.partsHere()")) as string[]) named.add(p);
-        if (l.hover) await flat.hover(`[data-part="${l.hover}"]`, { timeout: 2000 });
-        if (l.focus) await flat.focus(`[data-part="${l.focus}"]`, { timeout: 2000 });
         for (const s of (await flat.evaluate(f => (window as any).antt.styles(f), file)) as any[]) {
           // A part may be missing from one state. It must appear in some state, which is checked below.
           if (s.actual === null) continue;
@@ -119,10 +125,12 @@ export async function checkContracts(files: string[], options: CheckOptions = {}
         const [from, to] = d.layout.width, trusted = Object.entries<Range>(d.layout.trusted);
         for (const [p] of trusted) if (!named.has(p)) out.problems.push(`the contract trusts the size of a part named "${p}", and no look draws one`);
         const sizes = trusted.reduce<Record<string, number>[]>((all, [p, [a, b]]) => all.flatMap(s => [{ ...s, [p]: a }, { ...s, [p]: b }]), [{}]);
-        for (const [look, l] of looks) for (const size of sizes) {
-          await frame.evaluate(([f, n, t]) => (window as any).antt.mount(f, n, t), [file, look, l.themes[0]]);
+        for (const [look, l] of looks) for (const theme of l.themes) for (const size of sizes) {
+          // The sweep runs in one go, so the pointer's and the focus's effects last through every width.
+          await outer.evaluate(w => { document.querySelector("iframe")!.style.width = `${w}px`; }, l.width);
+          await draw(outer, frame, file, look, theme, l);
           const r = (await outer.evaluate(([f, a, b, s]) => (window as any).anttSweep(f, a, b, s), [file, from, to, size] as const)) as { swept: any[]; widths: number };
-          for (const s of r.swept) out.layout.push({ promise: s.promise, line: lines.layout[s.promise] ?? 1, look, ok: !s.ranges.length, ranges: s.ranges, widths: r.widths, sizes: size, ...(s.error ? { why: s.error } : {}) });
+          for (const s of r.swept) out.layout.push({ promise: s.promise, line: lines.layout[s.promise] ?? 1, look, theme, ok: !s.ranges.length, ranges: s.ranges, widths: r.widths, sizes: size, ...(s.error ? { why: s.error } : {}) });
         }
       }
       out.problems.push(...errors.splice(0));

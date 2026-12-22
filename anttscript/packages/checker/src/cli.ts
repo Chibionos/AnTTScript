@@ -5,7 +5,7 @@ import { checkBehavior, place, program, show } from "./behavior.ts";
 import type { Assumption, Outcome } from "./behavior.ts";
 import { checkContracts, findContracts, hasBrowser } from "./contracts.ts";
 import type { ContractResult } from "./contracts.ts";
-import { comment, fileReport, finish, headline, html } from "./report.ts";
+import { comment, compareAll, finish, headline, html } from "./report.ts";
 import type { AnttReport } from "./report.ts";
 import { imported, parse, rawStyles, strip } from "./source.ts";
 import type { Problem } from "./source.ts";
@@ -60,20 +60,23 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
   for (const f of all) problems.push(...rawStyles(parse(f, readFileSync(f, "utf8"))));
 
   const contracts = statSync(dir).isDirectory() ? findContracts(dir) : [], wantsBrowser = !flags.has("--no-browser");
-  const browser = !contracts.length || (wantsBrowser && (await hasBrowser()));
-  let files: AnttReport["contracts"] = [], base: string | null = null, head: string | null = null;
-  if (contracts.length && browser) {
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8" }).trim();
+  let base: string | null = null, head: string | null = null;
+  if (flags.has("--base") && statSync(dir).isDirectory()) { base = git("rev-parse", "--verify", "--end-of-options", `${flags.get("--base")}^{commit}`); head = git("rev-parse", "HEAD"); }
+  // Deleting the last contract still takes away pictures that a person has to agree to lose.
+  const gone = base ? git("ls-tree", "-r", "--name-only", base).split("\n").filter(f => /\.contract\.tsx?$/.test(f) && !contracts.includes(resolve(dir, f))).length : 0, drawn = contracts.length + gone;
+  const browser = !drawn || (wantsBrowser && (await hasBrowser()));
+  let files: AnttReport["contracts"] = [];
+  if (drawn && browser) {
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
     const now = await checkContracts(contracts, { root: dir });
     let before: ContractResult[] = [], again: ContractResult[] = [];
-    if (flags.has("--base")) {
-      const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8" }).trim(), top = git("rev-parse", "--show-toplevel");
+    if (base) {
+      const top = git("rev-parse", "--show-toplevel");
       // The packages may sit in a folder of a larger repo, so the old copy borrows the nearest ones.
       let packages = dir;
       while (packages !== top && !existsSync(join(packages, "node_modules"))) packages = dirname(packages);
-      base = git("rev-parse", "--verify", "--end-of-options", `${flags.get("--base")}^{commit}`);
-      head = git("rev-parse", "HEAD");
       const copy = join(packages, ".antt", `base-${base.slice(0, 10)}`), there = join(copy, relative(top, dir)), borrowed = join(copy, relative(top, packages), "node_modules");
       if (!existsSync(copy)) git("worktree", "add", "--detach", copy, base);
       try {
@@ -83,7 +86,7 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
         again = await checkContracts(old, { root: there, layout: false });
       } finally { rmSync(borrowed, { force: true }); git("worktree", "remove", "--force", copy); }
     }
-    files = now.map(r => fileReport(r, before.find(b => b.file === r.file) ?? null, again.find(b => b.file === r.file) ?? null, (name, png) => writeFileSync(join(out, name), png)));
+    files = compareAll(now, before, again, (name, png) => writeFileSync(join(out, name), png));
   }
   // GitHub names files from the top of the repo, so the report does too.
   const root = repoRoot(dir), rel = <T extends { file: string }>(o: T): T => ({ ...o, file: relative(root, o.file) });
@@ -106,7 +109,7 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
     for (const s of c.styles) say(`${s.ok ? "✓" : "✗"} ${c.file}:${s.line}  ${s.part} tokens ${s.say}`);
     for (const l of c.looks.filter(l => l.status !== "same" && base)) say(`? ${c.file}:${l.line}  ${l.look} (${l.theme}) is ${l.status}${l.changedPixels ? `, ${l.changedPixels.toLocaleString("en-US")} pixels` : ""}`);
   }
-  if (contracts.length && !browser) say(`– ${contracts.length} contracts not checked: ${wantsBrowser ? "Chromium isn't installed. Run: npx playwright install chromium" : "--no-browser was set"}`);
+  if (drawn && !browser) say(`– ${drawn} ${drawn === 1 ? "contract" : "contracts"} not checked: ${wantsBrowser ? "Chromium isn't installed. Run: npx playwright install chromium" : "--no-browser was set"}`);
   say(`\n${headline(report)}\n${relative(process.cwd(), join(out, "index.html"))}`);
   // 0: all kept. 1: something broke. 2: something wasn't checked. 3: waiting for a person.
   return report.broken ? 1 : (!browser && wantsBrowser) || behavior.some(o => o.status === "not checked") ? 2 : report.needsApproval ? 3 : 0;

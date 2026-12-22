@@ -50,13 +50,19 @@ export function fileReport(head: ContractResult, base: ContractResult | null, ag
   const group = <T,>(list: T[], by: (t: T) => string) => { const m = new Map<string, T[]>(); for (const t of list) { const k = by(t); m.set(k, [...(m.get(k) ?? []), t]); } return m; };
   const layout = [...group(head.layout, l => l.promise)].map(([promise, all]) => {
     const bad = all.filter(l => !l.ok), one = bad[0], sized = one && Object.entries(one.sizes).map(([p, w]) => `${p} ${w} px wide`).join(", ");
-    return { promise, line: all[0]!.line, ok: !bad.length, widths: all[0]!.widths, say: one ? `breaks at ${sayWidths(one.ranges)} in "${one.look}"${sized ? ` with ${sized}` : ""}${one.why ? ` (${one.why})` : ""}` : `checked at all ${all[0]!.widths.toLocaleString("en-US")} widths in ${new Set(all.map(l => l.look)).size} looks` };
+    return { promise, line: all[0]!.line, ok: !bad.length, widths: all[0]!.widths, say: one ? `breaks at ${sayWidths(one.ranges)} in "${one.look}", ${one.theme}${sized ? ` with ${sized}` : ""}${one.why ? ` (${one.why})` : ""}` : `checked at all ${all[0]!.widths.toLocaleString("en-US")} widths in ${new Set(all.map(l => l.look)).size} looks` };
   });
   const styles = [...group(head.styles, s => s.part)].map(([part, all]) => {
     const bad = all.find(s => !s.ok);
     return { part, line: all[0]!.line, ok: !bad, say: bad ? `${bad.why} in "${bad.look}", ${bad.theme}` : `exact in ${all.length === 1 ? "one drawn state" : `${all.length} drawn states and rules`}` };
   });
   return { file: head.file, looks, layout, styles, problems: head.problems };
+}
+
+/** Every contract that is here now, and every one the base had. A deleted file's pictures are all removed ones. */
+export function compareAll(now: ContractResult[], before: ContractResult[], again: ContractResult[], save: (name: string, png: Buffer) => void): FileReport[] {
+  const gone = before.filter(b => !now.some(n => n.file === b.file)).map((b): ContractResult => ({ file: b.file, layout: [], styles: [], shots: [], problems: [] }));
+  return [...now, ...gone].map(r => fileReport(r, before.find(b => b.file === r.file) ?? null, again.find(b => b.file === r.file) ?? null, save));
 }
 
 export function finish(r: Omit<AnttReport, "version" | "broken" | "needsApproval" | "notChecked">): AnttReport {

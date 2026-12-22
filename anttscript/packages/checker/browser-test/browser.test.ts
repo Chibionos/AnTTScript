@@ -7,6 +7,7 @@ import type { Browser, Page } from "playwright";
 import * as esbuild from "esbuild";
 import { checkContracts, comparePictures, defaultCss, findContracts } from "../src/index.ts";
 import * as S from "../../screen/src/index.ts";
+import { css } from "./states.contract.ts";
 import { fine } from "../../screen/test/attacks.ts";
 
 const shop = resolve(import.meta.dirname, "../../../examples/shop/src");
@@ -32,6 +33,12 @@ test("drawing twice gives the same picture, pixel for pixel", async () => {
   a!.shots.forEach((s, i) => assert.equal(comparePictures(s.png, b!.shots[i]!.png).changed, 0, s.look));
   const light = a!.shots.find(s => s.look === "ready" && s.theme === "light")!, hover = a!.shots.find(s => s.look === "readyHover")!;
   assert.ok(hover && light);
+});
+test("the layout is measured in every theme, and while pointed at or focused", async () => {
+  const [r] = await checkContracts([join(import.meta.dirname, "states.contract.ts")], { root: import.meta.dirname, css, shots: false });
+  assert.deepEqual(r!.problems, []);
+  assert.deepEqual(r!.layout.map(l => [l.look, l.theme, l.ok]), [["plain", "light", true], ["themes", "light", true], ["themes", "dark", false], ["pointed", "light", false], ["focused", "light", false], ["after", "light", true]]);
+  assert.ok(r!.layout.every(l => l.ok || (l.ranges.length === 1 && l.ranges[0]![0] === 320 && l.ranges[0]![1] === 400)));
 });
 test("finds every contract", () => assert.equal(findContracts(resolve(shop, "..")).length, 2));
 

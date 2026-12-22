@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PNG } from "pngjs";
-import { approvedBy, comment, comparePictures, fileReport, finish, headline, html, verdict } from "../src/index.ts";
+import { approvedBy, comment, compareAll, comparePictures, fileReport, finish, headline, html, verdict } from "../src/index.ts";
 import type { ContractResult, Review } from "../src/index.ts";
 
 const picture = (paint: (x: number, y: number) => number[] = () => [31, 63, 214, 255], w = 20, h = 10) => {
@@ -39,6 +39,14 @@ test("a removed look is reported too", () => {
   const r = make({ ...result(picture()), shots: [] }, result(picture())).r;
   assert.equal(r.contracts[0]!.looks[0]!.status, "removed"); assert.equal(r.needsApproval, 1);
 });
+test("a deleted or renamed contract is reported with every look it had", () => {
+  const kept = { ...result(picture()), file: "a/Cart.contract.ts" }, old = [kept, result(picture())];
+  const run = (now: ContractResult[]) => finish({ base: "b", head: "h", browser: true, contracts: compareAll(now, old, old, () => {}), behavior: [], problems: [] });
+  const deleted = run([kept]), last = run([]), renamed = run([kept, { ...result(picture()), file: "a/Payment.contract.ts" }]);
+  assert.deepEqual(deleted.contracts.map(c => [c.file, c.looks[0]!.status]), [["a/Cart.contract.ts", "same"], ["a/Pay.contract.ts", "removed"]]);
+  assert.deepEqual([deleted, last, renamed].map(r => r.needsApproval), [1, 2, 2]);
+  assert.equal(verdict(deleted, null).state, "pending");
+});
 test("a base that can't be drawn twice alike is broken, not compared", () => {
   const r = make(result(picture()), result(picture()), result(picture(() => [1, 1, 1, 255]))).r;
   assert.equal(r.contracts[0]!.looks[0]!.status, "unstable"); assert.equal(r.broken, 1);
@@ -49,7 +57,7 @@ test("no browser is never a pass", () => {
 });
 test("names from the code can't inject markup", () => {
   const evil = `"><img src=x onerror=alert(1)>`;
-  const r = make(result(picture(() => [0, 0, 0, 255]), { problems: [evil], layout: [{ promise: evil, line: 1, look: evil, ok: false, ranges: [[320, 437]], widths: 1601, sizes: {} }] }), result(picture())).r;
+  const r = make(result(picture(() => [0, 0, 0, 255]), { problems: [evil], layout: [{ promise: evil, line: 1, look: evil, theme: "light", ok: false, ranges: [[320, 437]], widths: 1601, sizes: {} }] }), result(picture())).r;
   for (const out of [comment(r, n => `https://x/${n}`), html(r)]) assert.ok(!out.includes("<img src=x"), out);
   assert.match(comment(r, () => null), /320 to 437 px/);
 });
