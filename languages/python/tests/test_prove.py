@@ -7,7 +7,7 @@ import pytest
 
 import uphold
 from uphold import ensures, raises, requires
-from uphold.check import KEPT, Found
+from uphold.check import BROKEN, KEPT, Found
 from uphold.prove import prove
 
 pytest.importorskip("crosshair")
@@ -85,3 +85,10 @@ def word(s: str) -> bool:
 @pytest.mark.parametrize("fn", [far_number, big_division, capital, tenths, nearly_sorted, wrong_when, loose, word])
 def test_false_and_never_called_proved(fn: Any) -> None:
     assert attempt(fn).proof.startswith("not proved")
+
+
+def test_a_case_from_the_solver_is_run_for_real() -> None:
+    found = attempt(far_number)
+    if "couldn't finish" not in found.proof:
+        assert found.status == BROKEN
+        assert "123456789" in found.broken[0].given

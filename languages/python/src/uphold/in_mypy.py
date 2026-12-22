@@ -27,7 +27,7 @@ def _broken(path: str) -> list[tuple[int, str]]:
     """The line of each promise that broke, and what to say about it."""
     with tempfile.TemporaryDirectory() as folder:
         out = pathlib.Path(folder) / "report.sarif"
-        run = subprocess.run([sys.executable, "-m", "uphold", "check", path, "--sarif", str(out), "--seconds", "1"], capture_output=True, text=True, check=False)
+        run = subprocess.run([sys.executable, "-m", "uphold", "check", path, "--sarif", str(out)], capture_output=True, text=True, check=False)
         if not out.exists():
             return [] if "no promises here" in run.stdout else [(0, f"uphold couldn't check this file: {run.stderr.strip().splitlines()[-1:]}")]
         results: list[dict[str, Any]] = json.loads(out.read_text())["runs"][0]["results"]

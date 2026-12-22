@@ -17,6 +17,9 @@ def text(found: list[Found], quiet: bool = False) -> str:
             lines.append(f"BROKEN       {f.name}  ({where})")
             for b in f.broken:
                 lines += [f'  "{b.promise}": {b.message}', f"    given {b.given}" if b.given else ""]
+                lines += [f"    also {given}" for given in b.also]
+                if b.times > 3:
+                    lines.append(f"    and {b.times - 3:,} more of the {f.cases:,} cases tried")
                 if b.raised_at:
                     lines.append(f"    at {_short(b.raised_at[0])}:{b.raised_at[1]}")
         elif f.status == UNCHECKED:
@@ -25,7 +28,7 @@ def text(found: list[Found], quiet: bool = False) -> str:
             lines.append(f"{'proved' if f.proof == 'proved' else 'checked'}  {f.name}, {_cases(f)}")
             if f.why:
                 lines.append(f"  {f.why}")
-        if f.proof and f.proof != "proved" and (not quiet or "breaks" in f.proof):
+        if f.proof and f.proof != "proved" and (not quiet or f.status == BROKEN or "breaks" in f.proof):
             lines.append(f"  {f.proof}")
         lines += [f"  taken as true: {a}" for a in f.assumed]
     count = {s: sum(f.status == s for f in found) for s in (KEPT, BROKEN, UNCHECKED)}
@@ -64,7 +67,7 @@ def sarif(found: list[Found]) -> dict[str, Any]:
         elif f.status == UNCHECKED:
             results.append(_result(f, "not checked", "notApplicable", "none", f"{f.name} wasn't checked: {f.why}", {"basis": "not checked", **basis}))
         for b in f.broken:
-            results.append(_result(f, b.promise, "fail", "error", _say(f, b), {"basis": "a case that breaks it", "given": b.given, **basis}, b))
+            results.append(_result(f, b.promise, "fail", "error", _say(f, b), {"basis": "a case that breaks it", "given": b.given, "also": b.also, "times": b.times, **basis}, b))
     return {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",

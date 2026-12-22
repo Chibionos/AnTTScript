@@ -9,7 +9,7 @@ A promise says what code is for, in the code's own language. A checker then trie
 
 ## Write
 
-1. Work out what the function is **for** from its name, its docs and its callers. Don't read the promise off the body. A promise that repeats the body passes whatever the body does.
+1. Work out what the function is **for** from its name, its docs, its callers, and any page that lists known limits. Don't read the promise off the body. A promise that repeats the body passes whatever the body does.
 2. Say what every caller has to make true, and nothing more. Each `requires` is a case nobody checks.
 3. Look for these, in this order:
    - **Comes back.** What goes out comes back the same: parse and print, encode and decode, add and remove.
@@ -20,7 +20,9 @@ A promise says what code is for, in the code's own language. A checker then trie
    - **Edges.** Empty, one, equal, the last one, the documented default.
    - **Refuses.** What isn't allowed raises the documented error, and nothing else does.
 4. Take each example in the docs as a hint for a rule about all inputs, not as a rule about one.
-5. Give each rule a name that reads well in a failure: `adds_up`, `nothing_lost`.
+5. Give each rule a name that reads well in a failure: `adds_up`, `nothing_lost`. One fault, one rule: a rule that says two things hides the second fault behind the first.
+6. Go through the public functions. A promise about a private helper or a cached field breaks when someone tidies up inside.
+7. For anything with a format, write a law and list 10 to 40 inputs, odd ones included. Random text rarely gets past the first check.
 
 ## Check, and decide
 

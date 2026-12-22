@@ -2,12 +2,13 @@
 
 CrossHair runs the function on symbolic values and asks the solver Z3 about each
 path. "Proved" here means that it finished every path and found no way to break
-the promise. That rests on CrossHair's model of Python, on Z3, and on the types
+the promise. A case the solver finds is run again for real. That rests on CrossHair's model of Python, on Z3, and on the types
 being right. Nothing re-checks the answer, as Rattle's small kernel would.
 """
 
 from __future__ import annotations
 
+import ast
 import functools
 import inspect
 from types import SimpleNamespace
@@ -15,8 +16,8 @@ from typing import Any
 
 import uphold
 
-from .check import BROKEN, KEPT, Found, plan
-from .run import ask
+from .check import BROKEN, KEPT, Found, Plan, plan
+from .run import Broken, ask
 from .values import NoValues
 
 
@@ -99,13 +100,31 @@ def prove(p: uphold.Promises, found: Found, seconds: float = 10.0) -> None:
             return
     bad = [(r, m) for r, m in verdicts if m.state in (MessageType.POST_FAIL, MessageType.POST_ERR, MessageType.EXEC_ERR)]
     if bad:
-        found.proof = f'not proved: the solver breaks "{bad[0][0].name}": {bad[0][1].message}'
+        found.proof = _for_real(p, found, made, bad[0][0].name, bad[0][1].message)
     elif not verdicts or any(m.state is not MessageType.CONFIRMED for _, m in verdicts):
         found.proof = "not proved: it couldn't finish every path"
     elif floats:
         found.proof = "not proved: it finished, but the solver treats floats as exact numbers"
     elif found.status == KEPT:
         found.proof = "proved"
+
+
+def _for_real(p: uphold.Promises, found: Found, made: Plan, name: str, message: str) -> str:
+    """Runs the solver's case again as ordinary Python, since the solver works on a model of it."""
+    said = f'not proved: the solver says "{name}" breaks: {message}'
+    try:
+        start = message.index("when calling ") + len("when calling ")
+        text = message[start:].rsplit(" (which returns ", 1)[0]
+        call = ast.parse(text, mode="eval").body
+        assert isinstance(call, ast.Call)
+        row = [ast.literal_eval(a) for a in call.args] + [ast.literal_eval(k.value) for k in call.keywords]
+        got = made.case.try_it(tuple(row))
+    except (ValueError, SyntaxError, AssertionError, TypeError):
+        return f"{said}. This couldn't be run again to be sure"
+    if isinstance(got, Broken):
+        found.status, found.broken = BROKEN, [got]
+        return "not proved: the solver found a case that breaks it"
+    return "not proved: the solver's own case holds when it's run for real"
 
 
 def _has_float(tps: list[Any]) -> bool:

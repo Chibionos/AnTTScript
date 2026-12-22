@@ -1,0 +1,402 @@
+[
+ {
+  "id": 1,
+  "package": "packaging",
+  "commit": "cf2cdf099",
+  "date": "2026-11-20",
+  "title": "fix: free-threaded wheel tags when a generic ABI comes first (#1555)",
+  "before": "26.3",
+  "after": "26.4",
+  "result": "known"
+ },
+ {
+  "id": 2,
+  "package": "packaging",
+  "commit": "f91ea7931",
+  "date": "2026-11-19",
+  "title": "fix: defer formatting parse exception messages (#1554)",
+  "before": "26.3",
+  "after": "26.4",
+  "result": "never"
+ },
+ {
+  "id": 3,
+  "package": "packaging",
+  "commit": "f1c57155f",
+  "date": "2026-11-16",
+  "title": "fix: load 26.3 pickles of pylock and direct_url dataclasses (#1548)",
+  "before": "26.3",
+  "after": "26.4",
+  "result": "never"
+ },
+ {
+  "id": 4,
+  "package": "packaging",
+  "commit": "5a7d3386d",
+  "date": "2026-11-13",
+  "title": "fix(requirements): parse === followed by a spaced specifier (#1531)",
+  "before": "26.3",
+  "after": "26.4",
+  "result": "known"
+ },
+ {
+  "id": 5,
+  "package": "packaging",
+  "commit": "4d7875f85",
+  "date": "2026-11-13",
+  "title": "fix(markers): raise InvalidMarker for deeply nested markers (#1450)",
+  "before": "26.3",
+  "after": "26.4",
+  "result": "known"
+ },
+ {
+  "id": 6,
+  "package": "idna",
+  "commit": "8010970a0",
+  "date": "2026-11-27",
+  "title": "Fix IncrementalEncoder upfront length bound and state mutation on error",
+  "before": "3.20",
+  "after": "3.21",
+  "result": "caught"
+ },
+ {
+  "id": 7,
+  "package": "idna",
+  "commit": "9067b803a",
+  "date": "2026-08-08",
+  "title": "Fix CONTEXTJ violations being masked as generic IDNAError (#260)",
+  "before": "3.18",
+  "after": "3.19",
+  "result": "caught"
+ },
+ {
+  "id": 8,
+  "package": "idna",
+  "commit": "78dfa437f",
+  "date": "2026-05-21",
+  "title": "Extend ruff lint config and apply auto-fixes",
+  "before": "3.15",
+  "after": "3.16",
+  "result": "none"
+ },
+ {
+  "id": 9,
+  "package": "idna",
+  "commit": "9d86ba644",
+  "date": "2026-05-11",
+  "title": "Expand ruff lint set and apply surfaced fixes",
+  "before": "3.15",
+  "after": "3.16",
+  "result": "none"
+ },
+ {
+  "id": 10,
+  "package": "idna",
+  "commit": "67ac5ac2f",
+  "date": "2026-02-06",
+  "title": "Fix import time regression by lazy-loading joining_types",
+  "before": "3.11",
+  "after": "3.12",
+  "result": "none"
+ },
+ {
+  "id": 11,
+  "package": "pycparser",
+  "commit": "aa32af5fb",
+  "date": "2026-10-21",
+  "title": "Fix crashes in generator with empty case bodies",
+  "before": "3.11",
+  "after": "3.12",
+  "result": "known"
+ },
+ {
+  "id": 12,
+  "package": "pycparser",
+  "commit": "712ba101f",
+  "date": "2026-10-20",
+  "title": "Fix generation for atomic members w/o declarators",
+  "before": "3.11",
+  "after": "3.12",
+  "result": "caught"
+ },
+ {
+  "id": 13,
+  "package": "pycparser",
+  "commit": "6a4459247",
+  "date": "2026-10-20",
+  "title": "Fix parser for declarator-less members",
+  "before": "3.11",
+  "after": "3.12",
+  "result": "known"
+ },
+ {
+  "id": 14,
+  "package": "pycparser",
+  "commit": "2eb56d2ff",
+  "date": "2026-10-19",
+  "title": "Fix shared type declarations in switch cases (#630)",
+  "before": "3.11",
+  "after": "3.12",
+  "result": "known"
+ },
+ {
+  "id": 15,
+  "package": "pycparser",
+  "commit": "356e6501f",
+  "date": "2026-10-14",
+  "title": "Fix how attributes affect C generation for shared structs",
+  "before": "3.11",
+  "after": "3.12",
+  "result": "never"
+ },
+ {
+  "id": 16,
+  "package": "pygments",
+  "commit": "f4805ee4f",
+  "date": "2026-12-22",
+  "title": "IRC formatter: fix infinite loop on a colorscheme without a root token",
+  "before": "2.21.0",
+  "after": "2.21.1",
+  "result": "caught"
+ },
+ {
+  "id": 17,
+  "package": "pygments",
+  "commit": "4095143fc",
+  "date": "2026-12-22",
+  "title": "TNT: fix infinite loop on malformed input without a trailing newline",
+  "before": "2.21.0",
+  "after": "2.21.1",
+  "result": "caught"
+ },
+ {
+  "id": 18,
+  "package": "pygments",
+  "commit": "a33b28f4d",
+  "date": "2026-12-22",
+  "title": "Fix the hex code of ansiyellow",
+  "before": "2.21.0",
+  "after": "2.21.1",
+  "result": "caught"
+ },
+ {
+  "id": 19,
+  "package": "pygments",
+  "commit": "27d26cae6",
+  "date": "2026-12-22",
+  "title": "Batch: recognize variable expansions inside a token and fix exponential backtracking on caret escapes",
+  "before": "2.21.0",
+  "after": "2.21.1",
+  "result": "known"
+ },
+ {
+  "id": 20,
+  "package": "pygments",
+  "commit": "2f7fdef4c",
+  "date": "2026-12-22",
+  "title": "PHP: fix quadratic running time on unterminated heredocs",
+  "before": "2.21.0",
+  "after": "2.21.1",
+  "result": "known"
+ },
+ {
+  "id": 21,
+  "package": "click",
+  "commit": "c53d3732b",
+  "date": "2026-10-06",
+  "title": "Fix `show_envvar` output for a sequence or an empty `envvar`",
+  "before": "8.5.0",
+  "after": "8.5.1",
+  "result": "caught"
+ },
+ {
+  "id": 22,
+  "package": "click",
+  "commit": "f67c2bb6c",
+  "date": "2026-09-11",
+  "title": "Fix short help abbreviation",
+  "before": "8.5.0",
+  "after": "8.5.1",
+  "result": "known"
+ },
+ {
+  "id": 23,
+  "package": "click",
+  "commit": "fc518e412",
+  "date": "2026-08-31",
+  "title": "Fix race condition on `KeyboardInterrupt` arriving in `Command.main()`",
+  "before": "8.5.0",
+  "after": "8.5.1",
+  "result": "no"
+ },
+ {
+  "id": 24,
+  "package": "click",
+  "commit": "f58ca3e81",
+  "date": "2026-08-28",
+  "title": "Fix `copy`, `deepcopy` and `pickle` of `Sentinel` members",
+  "before": "8.5.0",
+  "after": "8.5.1",
+  "result": "caught"
+ },
+ {
+  "id": 25,
+  "package": "click",
+  "commit": "07c909f23",
+  "date": "2026-07-08",
+  "title": "Validate style() color arguments, fix explicit black color argument",
+  "before": "8.4.2",
+  "after": "8.5.0",
+  "result": "caught"
+ },
+ {
+  "id": 26,
+  "package": "attrs",
+  "commit": "af9c51091",
+  "date": "2026-03-14",
+  "title": "Fix validators.disabled() to save/restore state on nesting (#1513)",
+  "before": "25.4.0",
+  "after": "26.1.0",
+  "result": "caught"
+ },
+ {
+  "id": 27,
+  "package": "attrs",
+  "commit": "ce89f5d11",
+  "date": "2026-03-14",
+  "title": "Fix message passing in frozen errors",
+  "before": "25.4.0",
+  "after": "26.1.0",
+  "result": "caught"
+ },
+ {
+  "id": 28,
+  "package": "attrs",
+  "commit": "000c56347",
+  "date": "2025-07-28",
+  "title": "Fix slotted reference cycles on 3.14 (#1446)",
+  "before": "25.3.0",
+  "after": "25.4.0",
+  "result": "no"
+ },
+ {
+  "id": 29,
+  "package": "attrs",
+  "commit": "937b1e232",
+  "date": "2025-07-27",
+  "title": "Fixes issue #1427 (#1428)",
+  "before": "25.3.0",
+  "after": "25.4.0",
+  "result": "caught"
+ },
+ {
+  "id": 30,
+  "package": "attrs",
+  "commit": "6fda0a4e0",
+  "date": "2024-08-06",
+  "title": "Make Converter a kind of adapter, fix converters.pipe (#1328)",
+  "before": "24.1.0",
+  "after": "24.2.0",
+  "result": "caught"
+ },
+ {
+  "id": 31,
+  "package": "pyjwt",
+  "commit": "5fde08a6c",
+  "date": "2026-09-22",
+  "title": "fix: normalize recursive JWT payload errors",
+  "before": "2.14.0",
+  "after": "2.15.0",
+  "result": "caught"
+ },
+ {
+  "id": 32,
+  "package": "pyjwt",
+  "commit": "384c94506",
+  "date": "2026-09-14",
+  "title": "fix: return a parsed PyJWKSet from the JWK Set cache (#1208)",
+  "before": "2.14.0",
+  "after": "2.15.0",
+  "result": "known"
+ },
+ {
+  "id": 33,
+  "package": "pyjwt",
+  "commit": "793a30279",
+  "date": "2026-09-13",
+  "title": "fix: raise PyJWTError (not TypeError) for non-numeric exp/nbf/iat claims (#1186)",
+  "before": "2.14.0",
+  "after": "2.15.0",
+  "result": "caught"
+ },
+ {
+  "id": 34,
+  "package": "pyjwt",
+  "commit": "3cd9ceec3",
+  "date": "2026-09-11",
+  "title": "fix: reject inconsistent OKP private keys",
+  "before": "2.14.0",
+  "after": "2.15.0",
+  "result": "no"
+ },
+ {
+  "id": 35,
+  "package": "pyjwt",
+  "commit": "801cd1285",
+  "date": "2026-09-10",
+  "title": "fix: reject public JWK container HMAC keys",
+  "before": "2.13.0",
+  "after": "2.14.0",
+  "result": "known"
+ },
+ {
+  "id": 36,
+  "package": "tomlkit",
+  "commit": "f91f20ca9",
+  "date": "2026-11-24",
+  "title": "fix: support out-of-order table header after dotted keys (#632) (#717)",
+  "before": "0.15.2",
+  "after": "0.15.3",
+  "result": "known"
+ },
+ {
+  "id": 37,
+  "package": "tomlkit",
+  "commit": "1c551e5d2",
+  "date": "2026-11-22",
+  "title": "fix: implement __deepcopy__ on Container and Table to avoid RecursionError (#714) (#716)",
+  "before": "0.15.2",
+  "after": "0.15.3",
+  "result": "known"
+ },
+ {
+  "id": 38,
+  "package": "tomlkit",
+  "commit": "d41d23710",
+  "date": "2026-11-07",
+  "title": "Fix array-of-tables slice assignment serialization (#631)",
+  "before": "0.15.2",
+  "after": "0.15.3",
+  "result": "caught"
+ },
+ {
+  "id": 39,
+  "package": "tomlkit",
+  "commit": "29c31d2d0",
+  "date": "2026-11-06",
+  "title": "Fix out-of-order super-table ordering when separated by AoT (#702)",
+  "before": "0.15.2",
+  "after": "0.15.3",
+  "result": "known"
+ },
+ {
+  "id": 40,
+  "package": "tomlkit",
+  "commit": "55d07680c",
+  "date": "2026-11-06",
+  "title": "fix: preserve siblings when updating out-of-order tables (#677)",
+  "before": "0.15.2",
+  "after": "0.15.3",
+  "result": "caught"
+ }
+]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib
 import importlib.util
 import inspect
@@ -13,13 +14,14 @@ import pathlib
 import sys
 from collections.abc import Callable
 from types import ModuleType
+from typing import Any, cast
 
 import uphold
 
 from .check import KEPT, Found, Settings, check
 from .prove import prove
 from .report import code, sarif, text
-from .strength import strength
+from .strength import functions, strength
 
 
 def load(place: str) -> list[ModuleType]:
@@ -75,7 +77,7 @@ def unpromised(modules: list[ModuleType]) -> list[uphold.Promises]:
 
 
 def check_modules(*places: str, settings: Settings | None = None) -> list[Found]:
-    """For a test of your own: `assert all(f.ok for f in check_modules("shop"))`."""
+    """Checks files, folders or modules by name."""
     return [check(p, settings) for p in promises_in([m for place in places for m in load(place)])]
 
 
@@ -84,9 +86,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["check", "prove", "strength"], help="check tries cases, prove also asks a solver about every input, strength changes the code to see if the promises notice")
     parser.add_argument("places", nargs="+", help="files, folders or module names")
     parser.add_argument("--sarif", metavar="FILE", help="also write the report as SARIF")
-    parser.add_argument("--seconds", type=float, default=2.0, help="time for each function's small cases (2), or for each proof with prove (at least 10)")
-    parser.add_argument("--cases", type=int, default=20_000)
+    parser.add_argument("--seconds", type=float, default=10.0, help="the longest to spend on one function, or on one proof (10)")
+    parser.add_argument("--cases", type=int, default=5_000, help="small cases for each function (5,000)")
     parser.add_argument("--all", action="store_true", help="also check typed functions that promise nothing: no crashes, no changed arguments")
+    parser.add_argument("--of", action="append", default=[], metavar="MODULE:FUNCTION", help="with strength, the function to change, for promises that are laws")
     parser.add_argument("-q", "--quiet", action="store_true", help="leave out what was kept")
     args = parser.parse_args(argv)
     modules = [m for place in args.places for m in load(place)]
@@ -95,12 +98,12 @@ def main(argv: list[str] | None = None) -> int:
         print("no promises here")
         return 2
     if args.command == "strength":
-        return _strength(found_promises)
+        return _strength(found_promises, args.of)
 
     def work(p: uphold.Promises) -> Found:
         f = check(p, Settings(args.cases, args.seconds))
         if args.command == "prove" and f.status == KEPT:
-            prove(p, f, max(10.0, args.seconds))
+            prove(p, f, args.seconds)
         return f
 
     found = _each(found_promises, work)
@@ -128,19 +131,18 @@ def _each(promises: list[uphold.Promises], work: Callable[[uphold.Promises], Fou
         return pool.map(_one, range(len(promises)), chunksize=1)
 
 
-def _strength(promises: list[uphold.Promises]) -> int:
+def _strength(promises: list[uphold.Promises], of: list[str]) -> int:
     missed = total = 0
-    for p in promises:
-        if p.kind != "function":
-            continue
-        changes = strength(p)
+    named = [functools.reduce(getattr, path.split("."), importlib.import_module(module)) for module, _, path in (o.partition(":") for o in of)]
+    for fn in [inspect.unwrap(cast(Any, n)) for n in named] or functions(promises):
+        changes = strength(fn, promises)
         slipped = [c for c in changes if not c.noticed]
         missed, total = missed + len(slipped), total + len(changes)
-        print(f"{p.name}: noticed {len(changes) - len(slipped)} of {len(changes)} changes")
+        print(f"{fn.__qualname__}: noticed {len(changes) - len(slipped)} of {len(changes)} changes")
         for c in slipped:
             print(f"  line {c.line}: {c.what}")
     print(f"\n{total - missed} of {total} changes noticed. A change that makes no difference can't be.")
-    return 0
+    return 0 if total else 2
 
 
 if __name__ == "__main__":

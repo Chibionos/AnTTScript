@@ -17,15 +17,15 @@ import uphold
 
 from . import effects
 from .run import Broken, Case, Skipped, Unanswerable, ask, shape
-from .values import Hints, Made, NoValues, fresh, grid, larger, parameters, read_code, show, values
+from .values import Given, Hints, Made, NoValues, fresh, grid, larger, parameters, read_code, show, values
 
 KEPT, BROKEN, UNCHECKED = "kept", "broken", "not checked"
 
 
 @dataclasses.dataclass
 class Settings:
-    cases: int = 20_000  # small cases for one function
-    seconds: float = 2.0  # and the time for them
+    cases: int = 5_000  # small cases for one function
+    seconds: float = 10.0  # a stop for slow code. Counting cases gives the same answer on every machine, and time doesn't
     more: int = 500  # larger cases, picked by a fixed seed
 
 
@@ -109,6 +109,7 @@ class Plan:
     hints: Hints
     types: list[Any]
     pools: list[list[Any]]
+    once: set[str]  # arguments that can be read only once
 
 
 def plan(p: uphold.Promises) -> Plan:
@@ -119,7 +120,7 @@ def plan(p: uphold.Promises) -> Plan:
         hints.numbers += [n for n in more.numbers if n not in hints.numbers]
         hints.words += [w for w in more.words if w not in hints.words]
     hints.keeps = lambda v: kept_rule(v) is None
-    params, tps, pools, hidden = [], [], [], set()
+    params, tps, pools, hidden, once = [], [], [], set(), set()
     for i, (name, (q, tp)) in enumerate(parameters(fn, p.types).items()):
         if i == 0 and tp is inspect.Parameter.empty and (owner := _owner(p)):
             if inspect.ismethod(fn):  # a class method, already bound
@@ -133,10 +134,11 @@ def plan(p: uphold.Promises) -> Plan:
             raise NoValues(f"{name} has no type, so name one with types({name}=...)")
         if q.kind is q.VAR_POSITIONAL:
             tp = list[tp]  # type: ignore[valid-type]
-        if i == 0 and name in ("self", "cls"):
+        if i == 0 and name == "self" and p.kind == "function":
             hidden.add(name)
         if (typing.get_origin(tp) or tp) in (abc.Iterator, abc.Generator):
             hidden.add(name)
+            once.add(name)
             pool = [iter(v) for v in values(tp, hints)]
         else:
             pool = values(tp, hints)
@@ -150,7 +152,7 @@ def plan(p: uphold.Promises) -> Plan:
         order = list(inspect.signature(fn).parameters)
         gap = order.index(skipped[0])
         params = [q.replace(kind=q.KEYWORD_ONLY) if order.index(q.name) > gap and q.kind is q.POSITIONAL_OR_KEYWORD else q for q in params]
-    return Plan(Case(p, params, kept_rule, hidden=frozenset(hidden)), hints, tps, pools)
+    return Plan(Case(p, params, kept_rule, hidden=frozenset(hidden)), hints, tps, pools, once)
 
 
 def rows(made: Plan, s: Settings, p: uphold.Promises) -> Iterator[tuple[tuple[Any, ...], bool]]:
@@ -158,8 +160,13 @@ def rows(made: Plan, s: Settings, p: uphold.Promises) -> Iterator[tuple[tuple[An
     for row in itertools.islice(grid(made.pools), s.cases):
         yield row, True
     rng = random.Random(p.name)
-    for _ in range(s.more if made.pools else 0):
-        yield tuple(iter(larger(t, made.hints, rng)) if q.name in made.case.hidden and q.name != "self" else larger(t, made.hints, rng) for q, t in zip(made.case.params, made.types, strict=True)), False
+    open_ended = any(not _listed(t) for t in made.types)  # with every input listed, there's nothing larger to try
+    for _ in range(s.more if open_ended else 0):
+        yield tuple(iter(larger(t, made.hints, rng)) if q.name in made.once else larger(t, made.hints, rng) for q, t in zip(made.case.params, made.types, strict=True)), False
+
+
+def _listed(tp: Any) -> bool:
+    return isinstance(tp, Given) or tp is bool or any(isinstance(a, Given) for a in typing.get_args(tp)[1:] if typing.get_origin(tp) is typing.Annotated)
 
 
 def _size(pools: list[list[Any]]) -> int:
@@ -193,29 +200,26 @@ def check(p: uphold.Promises, s: Settings | None = None) -> Found:
     file, line = _place(p)
     found = Found(p.name, p.kind, UNCHECKED, file, line, names(p), assumed=[r.name for r in p.assumes])
     try:
-        if p.kind == "keeps":
-            _check_keeps(p, s, found)
-        elif p.kind == "lawful":
-            _check_laws(p, s, found)
-        else:
-            _check_function(p, s, found)
+        with effects.tidy():
+            {"keeps": _check_keeps, "lawful": _check_laws}.get(p.kind, _check_function)(p, s, found)
     except NoValues as why:
         found.why = str(why)
     except NotImplementedError as why:
         found.why = "a promise is still to do" if "uphold.todo" in str(why) else str(why)
     except Unanswerable as why:
         found.why = f"a promise can't be asked: {why}"
+    except Exception as error:  # one odd promise mustn't cost the report on all the others
+        found.status, found.broken, found.why = UNCHECKED, [], f"the checker tripped over it, {type(error).__name__}: {error}"
     if found.broken:
         found.status = BROKEN
     return found
 
 
-def _check_function(p: uphold.Promises, s: Settings, found: Found, fn: Any = None) -> None:
+def _check_function(p: uphold.Promises, s: Settings, found: Found) -> None:
     made = plan(p)
-    made.case.fn = fn
     end, skipped, cant = time.monotonic() + s.seconds, 0, ""
     small_left = _size(made.pools) > s.cases
-    if p.touches is not None and fn is None:
+    if p.touches is not None:
         for kind, path, at in effects.read(p.target):
             if kind not in p.touches:
                 found.broken.append(Broken("touches", f"it uses {path} (line {at}), and doesn't say {kind!r}", raised_at=(found.file, at)))
@@ -238,7 +242,12 @@ def _check_function(p: uphold.Promises, s: Settings, found: Found, fn: Any = Non
             got = _twins(made, row, made.case.last)
         if got is None and p.cancelled:
             got = _cancel_everywhere(made, row)
-        if got and all(b.promise != got.promise for b in found.broken):
+        first = next((b for b in found.broken if got and b.promise == got.promise), None)
+        if got and first:
+            first.times += 1
+            if len(first.also) < 2 and got.given not in (first.given, *first.also):
+                first.also.append(got.given)
+        elif got:
             found.broken.append(got)
             after_first = after_first if after_first is not None else found.cases
     found.every = not small_left

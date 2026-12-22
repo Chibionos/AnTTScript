@@ -28,7 +28,8 @@ import uphold
 from . import effects
 from .values import Failed, StandIn, fresh, show
 
-SECONDS = 1.0  # for one case
+SECONDS = 2.0  # of processor time for one case, so that a busy machine gives the same answer
+ASLEEP = 15.0  # and on the clock, for code that only waits
 LONGEST = 1000  # items read from an iterator that comes back
 
 # Raised by Python itself when code trips. When code writes `raise TypeError(...)`, that's a decision.
@@ -41,6 +42,8 @@ class Broken:
     message: str
     given: str = ""
     raised_at: tuple[str, int] | None = None
+    times: int = 1  # how many of the cases break it
+    also: list[str] = dataclasses.field(default_factory=list)  # two more of them
 
 
 @dataclasses.dataclass
@@ -72,18 +75,21 @@ def copy(value: Any) -> Any:
 
 @contextlib.contextmanager
 def limit(seconds: float) -> Iterator[None]:
-    if not hasattr(signal, "setitimer") or threading.current_thread() is not threading.main_thread():
+    if not hasattr(signal, "setitimer") or not hasattr(signal, "SIGPROF") or threading.current_thread() is not threading.main_thread():
         yield
         return
     def stop(*_: Any) -> None:
         raise TooLong
-    before = signal.signal(signal.SIGALRM, stop)
-    signal.setitimer(signal.ITIMER_REAL, seconds)
+    timers = ((signal.ITIMER_PROF, signal.SIGPROF, seconds), (signal.ITIMER_REAL, signal.SIGALRM, ASLEEP))
+    before = [signal.signal(number, stop) for _, number, _ in timers]
+    for timer, _, length in timers:
+        signal.setitimer(timer, length)
     try:
         yield
     finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, before)
+        for (timer, number, _), old in zip(timers, before, strict=True):
+            signal.setitimer(timer, 0)
+            signal.signal(number, old)
 
 
 def ask(rule: uphold.Rule, have: dict[str, Any]) -> bool:
@@ -188,7 +194,6 @@ class Case:
     p: uphold.Promises
     params: list[inspect.Parameter]
     kept: Callable[[Any], str | None]  # the broken `keeps` rule of a value, if any
-    fn: Any = None  # a changed version of the function, when promises are measured
     hidden: frozenset[str] = frozenset()  # arguments that get consumed or changed by nature
     last: Any = None  # what the last case returned
 
@@ -230,8 +235,7 @@ class Case:
                 named[p.name] = v
             else:
                 spread.append(v)
-        fn = self.fn or self.p.target
-        return uphold.function(fn)(*spread, **named)
+        return uphold.function(self.p.target)(*spread, **named)
 
     def try_it(self, row: tuple[Any, ...], cancel_at: int | None = None, small: bool = True) -> Broken | Skipped | None:
         """A large case that takes long or fills the memory says nothing. A small one does."""
@@ -242,7 +246,7 @@ class Case:
         except TooLong:
             if not small:
                 return Skipped()
-            found = Broken("finishes", f"it was still going after {SECONDS:g} second")
+            found = Broken("finishes", f"it was still going after {SECONDS:g} seconds")
         except effects.CantTry as why:
             return Skipped(str(why))
         except MemoryError:

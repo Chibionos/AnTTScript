@@ -1,7 +1,8 @@
 """What code touches outside its own arguments.
 
 Two ways. While code runs, an audit hook sees files, the network and processes,
-and stops them, so trying a promise never does real damage. The clock, chance and
+and stops them, so trying a promise never does real damage. Changes to the
+environment are undone. The clock, chance and
 the environment raise no such events, so those are found by reading the code.
 """
 
@@ -11,6 +12,7 @@ import contextlib
 import datetime
 import dis
 import inspect
+import io
 import os
 import random
 import secrets
@@ -27,8 +29,8 @@ EVENTS = {
     "open": "files", "os.": "files", "shutil.": "files", "tempfile.": "files", "glob.": "files", "pathlib.": "files",
     "socket.": "network", "urllib.": "network", "http.": "network", "smtplib.": "network", "ftplib.": "network",
     "subprocess.": "processes", "os.system": "processes", "os.fork": "processes", "os.exec": "processes", "os.spawn": "processes",
+    "os.putenv": "", "os.unsetenv": "",  # undone after each promise
     "os.posix_spawn": "processes", "os.kill": "processes", "signal.pthread_kill": "processes",
-    "os.putenv": "environment", "os.unsetenv": "environment",
 }
 
 KNOWN: list[tuple[str, tuple[Any, ...]]] = [
@@ -57,7 +59,7 @@ def _hook(event: str, args: tuple[Any, ...]) -> None:
     if not _active:
         return
     kind = max(((len(k), v) for k, v in EVENTS.items() if event == k or (k.endswith(".") and event.startswith(k)) or event.startswith(k + "_")), default=None)
-    if kind is None:
+    if kind is None or not kind[1]:
         return
     frame: Any = sys._getframe(1)
     while frame:  # importing a module opens files, and that's fine
@@ -84,6 +86,20 @@ def watch(allowed: frozenset[str] | None) -> Iterator[None]:
         yield
     finally:
         _active.pop()
+
+
+@contextlib.contextmanager
+def tidy() -> Iterator[None]:
+    """Nobody is there to type, and the environment is put back at the end."""
+    before, typed = dict(os.environ), sys.stdin
+    sys.stdin = io.StringIO()
+    try:
+        yield
+    finally:
+        sys.stdin = typed
+        if os.environ != before:
+            os.environ.clear()
+            os.environ.update(before)
 
 
 def _same(a: Any, b: Any) -> bool:

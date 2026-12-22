@@ -252,6 +252,13 @@ class About:
         write(self._p.target)
         return self
 
+    def keeps(self, *tests: Test, **named: Test) -> "About":
+        """For a class: what each of its values keeps."""
+        REGISTRY[:] = [p for p in REGISTRY if p is not self._p]
+        self._p.kind = "keeps"
+        REGISTRY.append(self._p)
+        return self.ensures(*tests, **named)
+
     def requires(self, *tests: Test, **named: Test) -> "About":
         self._p.requires += _rules("requires", tests, named)
         return self
@@ -288,7 +295,7 @@ class About:
         return self
 
 
-def about(target: Callable[..., Any], /, **hints: Any) -> "About":
+def about(target: Any, /, **hints: Any) -> "About":
     """Start promises about `target`. Name a type for each argument that has no useful one."""
     return About(target, hints)
 

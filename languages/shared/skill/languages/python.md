@@ -32,6 +32,8 @@ A rule is a lambda that names what it needs: any argument **as it was at the cal
 | `assert` in the body | True whenever the code gets here |
 | `@assume("why", rule)` | Taken as true, and listed in each report |
 
+Most promises about a library's behavior come out as laws, since they tie several functions together.
+
 Already owed, with nothing written: no slip such as an `IndexError` or `AttributeError` that Python raises by itself (one the code raises on purpose, or that its docs name, is fine), no changed argument unless it says so, an `Iterable` may be a generator and a `Sequence` may be a tuple, and it finishes.
 
 For code you don't want to touch, write the promises in a file of your own:
@@ -43,7 +45,8 @@ from uphold.values import Given
 import dates
 
 about(dates.parse, text=str).raises(ValueError).ensures(whole_days=lambda result: result.hour == 0)
-about(dates.Span.end, self=dates.Span).ensures(later=lambda result, self: result >= self.start)
+about(dates.Span.end).ensures(later=lambda result, self: result >= self.start)
+about(dates.Span).keeps(forwards=lambda s: s.start <= s.end)
 
 @law
 def comes_back(d: Annotated[dates.Day, Given(dates.Day(1), dates.Day(29))]) -> bool:
@@ -52,9 +55,12 @@ def comes_back(d: Annotated[dates.Day, Given(dates.Day(1), dates.Day(29))]) -> b
 
 Name a type for each argument that has none: `about(f, xs=list[int], n=int)`. Values come from the types, from the numbers and words in the code, and from `Given(...)`, which tries exactly what you list. Use `Given` for text in a format, since random text rarely fits one.
 
+A case can't touch files, the network or other processes. Such code is reported as not checked, so test its plain parts, or pass a stand-in.
+
 ```sh
 uphold check FILE...       # tries small cases, then a sample of larger ones
 uphold check FILE --all    # also typed functions that promise nothing
 uphold prove FILE          # asks CrossHair about every input as well
 uphold strength FILE       # changes the code a little at a time, to see what the promises notice
+uphold strength FILE --of dates:parse   # for laws, which name no function themselves
 ```

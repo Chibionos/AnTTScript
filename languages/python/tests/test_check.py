@@ -353,9 +353,79 @@ def scale(x: int, by: int) -> int:
 def test_strength_tells_a_weak_promise_from_a_strong_one() -> None:
     about(scale).ensures(lambda result: isinstance(result, int))
     p = next(p for p in reversed(uphold.REGISTRY) if p.target is scale)
-    weak = [c.noticed for c in strength(p)]
+    weak = [c.noticed for c in strength(scale, [p])]
     p.ensures.append(uphold.Rule("exact", lambda result, x, by: result - 1 == x * by))
-    strong = [c.noticed for c in strength(p)]
+    strong = [c.noticed for c in strength(scale, [p])]
     assert not all(weak)
     assert all(strong)
     assert look(scale).status != BROKEN
+
+
+def halve(x: int) -> int:
+    return x // 2
+
+
+def test_laws_count_when_strength_is_measured() -> None:
+    @law
+    def twice_fits(x: int) -> bool:
+        return 2 * halve(x) in (x, x - 1)
+
+    p = next(p for p in reversed(uphold.REGISTRY) if p.target is twice_fits)
+    assert all(c.noticed for c in strength(halve, [p]))
+    assert halve(4) == 2
+
+
+# Faults that the scoring on real libraries found
+
+
+def test_a_law_may_call_an_argument_cls() -> None:
+    @law
+    def makes_one(cls: Annotated[type, Given(int, str)]) -> bool:
+        return isinstance(cls(), cls)
+
+    assert look(makes_one, "law").ok
+
+
+def test_one_odd_promise_does_not_cost_the_whole_report(monkeypatch: pytest.MonkeyPatch) -> None:
+    @ensures(lambda result: True)
+    def f(x: int) -> int:
+        return x
+
+    def trips(_: Any) -> Any:
+        raise KeyError("odd")
+
+    monkeypatch.setattr("uphold.check.plan", trips)
+    found = look(f)
+    assert found.status == UNCHECKED
+    assert "tripped" in found.why
+
+
+def test_a_break_shows_more_than_one_case() -> None:
+    @law
+    def small(x: Annotated[int, Given(1, 20, 30, 40, 50)]) -> bool:
+        return x < 10
+
+    broken = look(small, "law").broken[0]
+    assert [g.rsplit(".", 1)[1] for g in (broken.given, *broken.also)] == ["small(20)", "small(30)", "small(40)"]
+    assert broken.times >= 4
+
+
+def test_the_environment_is_put_back_and_nobody_types() -> None:
+    import os
+
+    @law
+    def reads(x: bool) -> bool:
+        os.environ["UPHOLD_TEST"] = "1"
+        try:
+            input()
+        except EOFError:
+            return "UPHOLD_TEST" in os.environ
+        return False
+
+    assert look(reads, "law").ok
+    assert "UPHOLD_TEST" not in os.environ
+
+
+def test_about_a_class_keeps() -> None:
+    about(Counter).keeps(whole=lambda c: isinstance(c.n, int))
+    assert look(Counter, "keeps").ok

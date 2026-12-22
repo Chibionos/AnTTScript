@@ -16,7 +16,7 @@ from typing import Any
 
 import uphold
 
-from .check import Found, Settings, _check_function
+from .check import KEPT, Settings, check
 
 SWAP: dict[type, list[type]] = {
     ast.Lt: [ast.LtE], ast.LtE: [ast.Lt], ast.Gt: [ast.GtE], ast.GtE: [ast.Gt], ast.Eq: [ast.NotEq], ast.NotEq: [ast.Eq],
@@ -51,6 +51,14 @@ def _changes(tree: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[tuple[int
                 whole, spot = fresh()
                 spot.op = new()
                 yield line, f"{ast.unparse(node)}  ->  {ast.unparse(spot)}", whole
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            whole, spot = fresh()
+            spot.value = ast.Constant(None)
+            yield line, f"{ast.unparse(node)}  ->  nothing", whole
+        elif isinstance(node, ast.Constant) and type(node.value) is bool:
+            whole, spot = fresh()
+            spot.value = not spot.value
+            yield line, f"{node.value}  ->  {not node.value}", whole
         elif isinstance(node, ast.Constant) and type(node.value) is int:
             whole, spot = fresh()
             spot.value += 1
@@ -65,9 +73,14 @@ def _changes(tree: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[tuple[int
             yield line, f"{ast.unparse(node)}  ->  {ast.unparse(node.operand)}", whole
 
 
-def strength(p: uphold.Promises, s: Settings | None = None) -> list[Change]:
-    s = s or Settings(cases=3000, seconds=0.5, more=100)
-    fn = inspect.unwrap(p.target)
+def functions(promises: list[uphold.Promises]) -> list[Any]:
+    """What to change: each function a promise is written on. Laws name nothing, so `--of` names more."""
+    return list(dict.fromkeys(inspect.unwrap(uphold.function(p.target)) for p in promises if p.kind == "function"))
+
+
+def strength(fn: Any, promises: list[uphold.Promises], s: Settings | None = None) -> list[Change]:
+    """Every promise gets to notice, laws and classes too. Those that hold on the code as it is, that is."""
+    s = s or Settings(cases=2000, seconds=0.3, more=50)
     try:
         tree = ast.parse(textwrap.dedent(inspect.getsource(fn))).body[0]
     except (OSError, SyntaxError, TypeError):
@@ -75,21 +88,21 @@ def strength(p: uphold.Promises, s: Settings | None = None) -> list[Change]:
     if not isinstance(tree, (ast.FunctionDef, ast.AsyncFunctionDef)) or fn.__closure__:
         return []
     tree.decorator_list = []
-    start = fn.__code__.co_firstlineno
+    start, was = fn.__code__.co_firstlineno, fn.__code__
+    first = [p for p in promises if inspect.unwrap(uphold.function(p.target)) is fn]
+    if near := {p.where for p in first}:  # its own file's promises. With none on the function itself, all of them
+        promises = [p for p in promises if p.where in near]
+    others = [p for p in promises if p not in first]
+    sound = [p for p in first + others if check(p, s).status == KEPT]
     out = []
     for line, what, changed in _changes(tree):
         space: dict[str, Any] = {}
         module = ast.fix_missing_locations(ast.Module([changed], []))  # type: ignore[list-item]
-        exec(compile(module, fn.__code__.co_filename, "exec"), fn.__globals__, space)  # noqa: S102
-        other = space[tree.name]
-        other.__kwdefaults__, other.__defaults__ = fn.__kwdefaults__, fn.__defaults__
-        found = Found(p.name, p.kind, "")
+        exec(compile(module, was.co_filename, "exec"), dict(fn.__globals__), space)  # noqa: S102 the function's own code, changed a little
         try:
-            _check_function(p, s, found, other)
-        except Exception as error:  # the promises can't even be asked now
-            out.append(Change(start + line - 1, what, type(error).__name__))
-            continue
-        out.append(Change(start + line - 1, what, found.broken[0].promise if found.broken else ""))
+            fn.__code__ = space[tree.name].__code__  # in place, so that everything that calls it gets the change
+            noticed = next((f"{p.name}: {f.broken[0].promise if f.broken else f.why}" for p in sound if (f := check(p, s)).status != KEPT), "")
+        finally:
+            fn.__code__ = was
+        out.append(Change(start + line - 1, what, noticed))
     return out
-
-
