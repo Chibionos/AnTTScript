@@ -18,26 +18,26 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 ## Every Rattle construct on a frontend
 
 <!-- constructs -->
-63 constructs: 42 are checked with a runnable example, 5 are part of the tools, and 16 aren't available. [The guide](GUIDE.md) has the code for each.
+63 constructs: 42 are checked with a runnable example, and for 15 of these the example is also proved for every input. Another 5 are part of the tools, and 16 aren't available. [The guide](GUIDE.md) has the code for each.
 
 ### Contracts
 
 | Rattle | Here | A bug it catches | Status |
 | --- | --- | --- | --- |
-| [`requires`](GUIDE.md#requires) | [`arrow-keys`](examples/constructs/src/arrow-keys.ts) | Pressing Down on the last menu row selects a row that isn't there. | Checked on 204 cases |
-| [`ensures`](GUIDE.md#ensures) | [`drag`](examples/constructs/src/drag.ts) | Dragging an item onto another one makes the other one vanish. | Checked on 282 cases, a sample |
-| [Named clauses](GUIDE.md#named-clauses) | [`gallery`](examples/shop/src/gallery.ts) | Deleting a photo leaves the wrong one selected. The report names the rule that broke. | Checked on 384 cases |
+| [`requires`](GUIDE.md#requires) | [`arrow-keys`](examples/constructs/src/arrow-keys.ts) | Pressing Down on the last menu row selects a row that isn't there. | Proved for every input. Checked on 204 cases |
+| [`ensures`](GUIDE.md#ensures) | [`drag`](examples/constructs/src/drag.ts) | Dragging an item onto another one makes the other one vanish. | Proved for every input. Checked on 282 cases, a sample |
+| [Named clauses](GUIDE.md#named-clauses) | [`gallery`](examples/shop/src/gallery.ts) | Deleting a photo leaves the wrong one selected. The report names the rule that broke. | Proved for every input. Checked on 384 cases |
 | [`#[total]`](GUIDE.md#total) | [`saved-theme`](examples/constructs/src/saved-theme.ts) | A saved setting that isn't JSON leaves the page blank. | Checked on 4 cases |
 | [`total_if`](GUIDE.md#total_if) | [`chart-axis`](examples/constructs/src/chart-axis.ts) | A chart with small steps freezes the tab. | Checked on 25 cases |
 | [`#[never_panics]`, `panics_only_if`](GUIDE.md#never_panics-panics_only_if) | [`price-label`](examples/constructs/src/price-label.ts) | A free item crashes the page. | Checked on 5 cases |
 | [`x.old`, `x.new` for a `&mut`](GUIDE.md#xold-xnew-for-a-mut) | [`select-all`](examples/constructs/src/select-all.ts) | "Select all" flips each row, so ticked ones get unticked. | Checked on 259 cases |
 | [Snapshots, `Seen`](GUIDE.md#snapshots-seen) | [`select-all`](examples/constructs/src/select-all.ts) | The same one: a promise needs the count from before the change. | Checked on 259 cases |
 | [Ghost parameters](GUIDE.md#ghost-parameters) |  |  | Not available |
-| [Closure contracts](GUIDE.md#closure-contracts) | [`arrow-keys`](examples/constructs/src/arrow-keys.ts) | The menu's own `select` is called one row past the end. | Checked on 204 cases |
+| [Closure contracts](GUIDE.md#closure-contracts) | [`arrow-keys`](examples/constructs/src/arrow-keys.ts) | The menu's own `select` is called one row past the end. | Proved for every input. Checked on 204 cases |
 | [Contracts on `async` code](GUIDE.md#contracts-on-async-code) | [`autosave`](examples/constructs/src/autosave.ts) | "Saved" pops up over the next note, after the first one was closed. | Checked on 9 cases, a sample |
 | [IO clauses, `always io` and `ensures io`](GUIDE.md#io-clauses-always-io-and-ensures-io) | [`upload`](examples/constructs/src/upload.ts) | An upload fails, and the spinner turns for ever. | Checked on 9 cases, a sample |
 | [Declared effects, `#[unconfined]`](GUIDE.md#declared-effects-unconfined) | [`greeting`](examples/constructs/src/greeting.ts) | The greeting reads the clock while drawing, so the server says "Good morning" and the browser says "Hello". | Checked by reading the code |
-| [Contracts in macros](GUIDE.md#contracts-in-macros) | [`shared-rules`](examples/constructs/src/shared-rules.ts) | A timeline shows the oldest note first. | Checked on 1,111 cases |
+| [Contracts in macros](GUIDE.md#contracts-in-macros) | [`shared-rules`](examples/constructs/src/shared-rules.ts) | A timeline shows the oldest note first. | Proved for every input. Checked on 1,111 cases |
 | [Specifications, the `specs/` folder](GUIDE.md#specifications-the-specs-folder) | [`theme-colors`](examples/constructs/src/theme-colors.ts) | Grey text on a pale page is too faint to read. | Checked on 2 cases |
 | [Constants, checked as they compile](GUIDE.md#constants-checked-as-they-compile) | [`theme-colors`](examples/constructs/src/theme-colors.ts) | The same faint text, found from the theme alone. A law with no arguments has one case, so the check covers all of it. | Checked on 2 cases |
 | [Raw ownership, `requires*` and `ensures*`](GUIDE.md#raw-ownership-requires-and-ensures) |  |  | Not available |
@@ -47,12 +47,12 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 
 | Rattle | Here | A bug it catches | Status |
 | --- | --- | --- | --- |
-| [Invariants, `ghost` fields](GUIDE.md#invariants-ghost-fields) | [`search`](examples/shop/src/search.ts) | A slow reply for "ca" replaces the results for "cat". | Checked on 9,983 cases, a sample |
+| [Invariants, `ghost` fields](GUIDE.md#invariants-ghost-fields) | [`search`](examples/shop/src/search.ts) | A slow reply for "ca" replaces the results for "cat". | Proved for every input. Checked on 9,983 cases, a sample |
 | [Models](GUIDE.md#models) | [`todo-store`](examples/constructs/src/todo-store.ts) | A deleted to-do leaves an empty row behind. | Checked on 116 cases |
-| [Trait laws](GUIDE.md#trait-laws) | [`row-memo`](examples/constructs/src/row-memo.ts) | A row keeps its tick after you select another one, because `React.memo` was told nothing changed. | Checked on 5,832 cases |
-| [Named impls](GUIDE.md#named-impls) | [`sorting`](examples/constructs/src/sorting.ts) | Items with the same price swap places each time the list is sorted. | Checked on 6,750 cases |
+| [Trait laws](GUIDE.md#trait-laws) | [`row-memo`](examples/constructs/src/row-memo.ts) | A row keeps its tick after you select another one, because `React.memo` was told nothing changed. | Proved for every input. Checked on 5,832 cases |
+| [Named impls](GUIDE.md#named-impls) | [`sorting`](examples/constructs/src/sorting.ts) | Items with the same price swap places each time the list is sorted. | Proved for every input. Checked on 6,750 cases |
 | [Ghost members of a trait](GUIDE.md#ghost-members-of-a-trait) |  |  | Not available |
-| [Generic code, checked once](GUIDE.md#generic-code-checked-once) | [`drag`](examples/constructs/src/drag.ts) | The vanishing item, whatever the list holds. | Checked on 282 cases, a sample |
+| [Generic code, checked once](GUIDE.md#generic-code-checked-once) | [`drag`](examples/constructs/src/drag.ts) | The vanishing item, whatever the list holds. | Proved for every input. Checked on 282 cases, a sample |
 | [Enums and `match`](GUIDE.md#enums-and-match) | [`page-state`](examples/constructs/src/page-state.ts) | Someone adds an error state, and the page shows nothing when a request fails. | Checked by TypeScript |
 | [`Slot`, room with nothing in it yet](GUIDE.md#slot-room-with-nothing-in-it-yet) |  |  | Not available |
 | [Type sizes, `dyn`, monomorphization](GUIDE.md#type-sizes-dyn-monomorphization) |  |  | Not available |
@@ -65,7 +65,7 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 | [A linear value that has to be handed back](GUIDE.md#a-linear-value-that-has-to-be-handed-back) | [`chat-room`](examples/constructs/src/chat-room.ts) | Closing a chat panel never leaves the room, so messages keep arriving. | Checked by reading the code |
 | [`Drop` types, used at most once](GUIDE.md#drop-types-used-at-most-once) | [`undo`](examples/constructs/src/undo.ts) | "Undo" runs twice and takes back an older change too. | Checked by reading the code |
 | [Destructors](GUIDE.md#destructors) | [`upload`](examples/constructs/src/upload.ts) | The endless spinner. `using` ends it on every way out. | Checked on 9 cases, a sample |
-| [Shared borrows, `&`](GUIDE.md#shared-borrows) | [`leaderboard`](examples/constructs/src/leaderboard.ts) | Sorting the leaderboard also reorders the list beside it, which shares the same array. | Checked on 1,741 cases, a sample |
+| [Shared borrows, `&`](GUIDE.md#shared-borrows) | [`leaderboard`](examples/constructs/src/leaderboard.ts) | Sorting the leaderboard also reorders the list beside it, which shares the same array. | Proved for every input. Checked on 1,741 cases, a sample |
 | [Lifetimes and the borrow checker](GUIDE.md#lifetimes-and-the-borrow-checker) | [`draft`](examples/constructs/src/draft.ts) | "Undo" history changes by itself, because it kept the draft it was lent. | Checked by reading the code |
 | [Pinning, `pin`](GUIDE.md#pinning-pin) |  |  | Not available |
 | [`Rc` cycles, leaks and allocators](GUIDE.md#rc-cycles-leaks-and-allocators) |  |  | Not available |
@@ -74,10 +74,10 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 
 | Rattle | Here | A bug it catches | Status |
 | --- | --- | --- | --- |
-| [Overflow](GUIDE.md#overflow) | [`next-message`](examples/constructs/src/next-message.ts) | A very large message id rounds to its neighbour, and a message is skipped. | Checked on 5 cases |
-| [Whole numbers](GUIDE.md#whole-numbers) | [`tax`](examples/constructs/src/tax.ts) | Tax worked out with 1.08 is a cent off for some prices, since JavaScript can't hold 1.08 exactly. | Checked on 4 cases |
-| [Division](GUIDE.md#division) | [`progress`](examples/constructs/src/progress.ts) | An upload with no files shows "NaN%". | Checked on 10 cases |
-| [List bounds](GUIDE.md#list-bounds) | [`carousel`](examples/constructs/src/carousel.ts) | Next on the last slide shows "undefined". | Checked on 102 cases |
+| [Overflow](GUIDE.md#overflow) | [`next-message`](examples/constructs/src/next-message.ts) | A very large message id rounds to its neighbour, and a message is skipped. | Proved for every input. Checked on 5 cases |
+| [Whole numbers](GUIDE.md#whole-numbers) | [`tax`](examples/constructs/src/tax.ts) | Tax worked out with 1.08 is a cent off for some prices, since JavaScript can't hold 1.08 exactly. | Proved for every input. Checked on 4 cases |
+| [Division](GUIDE.md#division) | [`progress`](examples/constructs/src/progress.ts) | An upload with no files shows "NaN%". | Proved for every input. Checked on 10 cases |
+| [List bounds](GUIDE.md#list-bounds) | [`carousel`](examples/constructs/src/carousel.ts) | Next on the last slide shows "undefined". | Proved for every input. Checked on 102 cases |
 | [Casts](GUIDE.md#casts) | [`sort-menu`](examples/constructs/src/sort-menu.ts) | An old link says sort=popular, a cast lets it in, and the list comes up empty. | Checked by reading the code |
 | [NaN, `MaybeNan`](GUIDE.md#nan-maybenan) | [`quantity`](examples/constructs/src/quantity.ts) | An empty quantity box makes the total "$NaN". | Checked on 6 cases |
 | [Shifts](GUIDE.md#shifts) |  |  | Part of the tools |
@@ -87,9 +87,9 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 
 | Rattle | Here | A bug it catches | Status |
 | --- | --- | --- | --- |
-| [`prove!`](GUIDE.md#prove) | [`split-bill`](examples/constructs/src/split-bill.ts) | Three people split $10.00 and pay $9.99. | Checked on 15 cases |
-| [Loop invariants](GUIDE.md#loop-invariants) | [`split-bill`](examples/constructs/src/split-bill.ts) | The same missing cent, found on the turn that loses it. | Checked on 15 cases |
-| [Loop measures](GUIDE.md#loop-measures) | [`pages`](examples/constructs/src/pages.ts) | A page size of 0 freezes the tab. | Checked on 16 cases |
+| [`prove!`](GUIDE.md#prove) | [`split-bill`](examples/constructs/src/split-bill.ts) | Three people split $10.00 and pay $9.99. | Checked on 12 cases |
+| [Loop invariants](GUIDE.md#loop-invariants) | [`split-bill`](examples/constructs/src/split-bill.ts) | The same missing cent, found on the turn that loses it. | Checked on 12 cases |
+| [Loop measures](GUIDE.md#loop-measures) | [`pages`](examples/constructs/src/pages.ts) | A page size of 0 freezes the tab. | 1 of 2 promises proved for every input. Checked on 16 cases |
 | [Recursion that ends](GUIDE.md#recursion-that-ends) | [`replies`](examples/constructs/src/replies.ts) | Counting nested replies calls itself on the same reply for ever. | Checked on 9,363 cases, a sample |
 | [Holes, `?`](GUIDE.md#holes) | [`initials`](examples/constructs/unfinished/initials.ts) |  | Part of the tools |
 | [Axioms](GUIDE.md#axioms) | [`inbox`](examples/constructs/src/inbox.ts) | The inbox opens an old mail, because it relied on an order that nobody wrote down. | Checked on 351 cases |
@@ -102,7 +102,7 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 
 | Rattle | Here | A bug it catches | Status |
 | --- | --- | --- | --- |
-| [Every order of events](GUIDE.md#every-order-of-events) | [`search`](examples/shop/src/search.ts) | The slow reply again. It takes a reply that arrives after two more letters were typed. | Checked on 9,983 cases, a sample |
+| [Every order of events](GUIDE.md#every-order-of-events) | [`search`](examples/shop/src/search.ts) | The slow reply again. It takes a reply that arrives after two more letters were typed. | Proved for every input. Checked on 9,983 cases, a sample |
 | [`Send` and `Sync`](GUIDE.md#send-and-sync) | [`to-worker`](examples/constructs/src/to-worker.ts) | A job with a callback in it crashes on its way to a worker. | Checked by TypeScript |
 | [Lock levels, no deadlock](GUIDE.md#lock-levels-no-deadlock) |  |  | Not available |
 | [Atomics, ghost algebras](GUIDE.md#atomics-ghost-algebras) |  |  | Not available |

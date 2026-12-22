@@ -9,3 +9,4 @@ export * from "./ci.ts";
 export * from "./moves.ts";
 export * from "./effects.ts";
 export * from "./exact.ts";
+export { sources } from "./cli.ts";

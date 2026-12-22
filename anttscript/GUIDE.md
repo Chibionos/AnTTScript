@@ -3,13 +3,18 @@
 
 This goes through [Rattle's guide](../rattle/docs/GUIDE.md) and [reference](../rattle/docs/REFERENCE.md), and shows what each construct becomes in TypeScript for a web page.
 
-**Checked** means tried on small cases, or read along every path. It isn't a proof. Rattle proves its contracts, and here only the layout of generated screens is proved. Where a construct doesn't carry over, this says why.
+**Checked** means tried on small cases, or read along every path. It isn't a proof.
+
+**Proved** means that a solver, Z3, showed it for every input of the type. That rests on Z3, on this project's own translation of TypeScript, on the types being right, and on what each proof says it takes as true. Rattle's proofs are checked by a small kernel and reach down to machine code. These don't.
+
+Where a construct doesn't carry over, this says why.
 
 Each example has a twin in `broken/` with the bug in it. What the checker said about that twin is copied below by the script that wrote this page.
 
 ```sh
 npx antt check examples/constructs/src      # all kept
 npx antt check examples/constructs/broken   # each bug, with the case that shows it
+npx antt-prove examples/constructs/src      # what holds for every input
 ```
 
 ## Contracts
@@ -36,7 +41,7 @@ requires(Number.isInteger(at) && 0 <= at && at < rows.length);
 select was called in a way it does not allow. Given: ["down",0,[""]]
 ```
 
-**Checked on 204 cases.**
+**Proved for every input. Checked on 204 cases.** The proof takes as true that numbers are whole, that numbers stay small enough to be exact.
 
 ### `ensures`
 
@@ -60,7 +65,7 @@ ensures<T[]>({ landed: r => r[to] === list[from]
 it broke "losesNothing". Given: [["b","a"],1,0]
 ```
 
-**Checked on 282 cases, a sample.**
+**Proved for every input. Checked on 282 cases, a sample.** The proof takes as true that numbers are whole.
 
 ### Named clauses
 
@@ -84,7 +89,7 @@ cleared: r => g.selected !== i || r.selected === null
 the result breaks "inRange", which every Gallery must keep. Given: [{"photos":[{"id":"a"}],"selected":0},0]
 ```
 
-**Checked on 384 cases.**
+**Proved for every input. Checked on 384 cases.** The proof takes as true that numbers are whole, that numbers stay small enough to be exact.
 
 ### `#[total]`
 
@@ -238,7 +243,7 @@ const select = (i: number): string => { requires(0 <= i && i < rows.length); ret
 select was called in a way it does not allow. Given: ["down",0,[""]]
 ```
 
-**Checked on 204 cases.** There is no `Unconditional`: a function type can't say that a callback has no `requires`.
+**Proved for every input. Checked on 204 cases.** The proof takes as true that numbers are whole, that numbers stay small enough to be exact. There is no `Unconditional`: a function type can't say that a callback has no `requires`.
 
 ### Contracts on `async` code
 
@@ -334,7 +339,7 @@ ensures<readonly Note[]>({ ...newestFirst, ...sameLength(notes.length) });
 it broke "newestFirst". Given: [[{"at":1,"pinned":true},{"at":0,"pinned":true}]]
 ```
 
-**Checked on 1,111 cases.** Rules are ordinary values, so a function makes them and no macro is needed.
+**Proved for every input. Checked on 1,111 cases.** The proof takes as true that numbers are whole, that numbers stay small enough to be exact. Rules are ordinary values, so a function makes them and no macro is needed.
 
 ### Specifications, the `specs/` folder
 
@@ -426,7 +431,7 @@ fresh: s => s.view.kind !== "ready" || s.view.from === s.query,
 the result breaks "fresh", which every Search must keep. Given: [{"query":"","view":{"kind":"loading"}},{"kind":"arrived","from":"a","results":[]}]
 ```
 
-**Checked on 9,983 cases, a sample.**
+**Proved for every input. Checked on 9,983 cases, a sample.**
 
 ### Models
 
@@ -472,7 +477,7 @@ equality<RowProps>("sameRow", sameRow, rowText);
 it calls the first two the same, and they look different. Given: [{"id":"","label":"","selected":true},{"id":"","label":"","selected":false},{"id":"","label":"","selected":false}]
 ```
 
-**Checked on 5,832 cases.**
+**Proved for every input. Checked on 5,832 cases.**
 
 ### Named impls
 
@@ -496,7 +501,7 @@ order<Item>("byPrice", byPrice);
 swapping the first two doesn't swap the answer. Given: [{"name":"","cents":0},{"name":"","cents":0},{"name":"","cents":0}]
 ```
 
-**Checked on 6,750 cases.** Each order is a function with its own name and its own `order` promise.
+**Proved for every input. Checked on 6,750 cases.** The proof takes as true that numbers are whole, that numbers stay small enough to be exact. Each order is a function with its own name and its own `order` promise.
 
 ### Ghost members of a trait
 
@@ -528,7 +533,7 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
 it broke "losesNothing". Given: [["b","a"],1,0]
 ```
 
-**Checked on 282 cases, a sample.** A few different values stand for `T`. The report calls that a sample.
+**Proved for every input. Checked on 282 cases, a sample.** The proof takes as true that numbers are whole. A few different values stand for `T`. The report calls that a sample.
 
 ### Enums and `match`
 
@@ -686,7 +691,7 @@ return players.toSorted((a, b) => b.points - a.points);
 it changes its own input. Given: [[{"name":"","points":0},{"name":"","points":0}]]
 ```
 
-**Checked on 1,741 cases, a sample.** Every value a function is given is frozen while it is checked, unless the function takes a ghost of the old value.
+**Proved for every input. Checked on 1,741 cases, a sample.** The proof takes as true that numbers are whole, that numbers stay small enough to be exact. Every value a function is given is frozen while it is checked, unless the function takes a ghost of the old value.
 
 ### Lifetimes and the borrow checker
 
@@ -748,7 +753,7 @@ requires(Number.isSafeInteger(id) && id < Number.MAX_SAFE_INTEGER);
 9007199254740991 + 1 in after is too large to be exact. Given: [9007199254740991]
 ```
 
-**Checked on 5 cases.**
+**Proved for every input. Checked on 5 cases.** The proof takes as true that numbers are whole.
 
 ### Whole numbers
 
@@ -770,7 +775,7 @@ return cents + Math.round((cents * 8) / 100);
 0 * 1.08 in withTax works on a fraction, which JavaScript rounds. Given: [0]
 ```
 
-**Checked on 4 cases.** Rattle's integers can't hold a fraction. JavaScript has one kind of number, so `exact` refuses `+`, `-` and `*` on fractions.
+**Proved for every input. Checked on 4 cases.** The proof takes as true that numbers are whole. Rattle's integers can't hold a fraction. JavaScript has one kind of number, so `exact` refuses `+`, `-` and `*` on fractions.
 
 ### Division
 
@@ -792,7 +797,7 @@ if (all === 0) return 100;
 0 / 0 in percent divides by zero. Given: [0,0]
 ```
 
-**Checked on 10 cases.**
+**Proved for every input. Checked on 10 cases.** The proof takes as true that numbers are whole.
 
 ### List bounds
 
@@ -814,7 +819,7 @@ return slides[(at + 1) % slides.length]!;
 nextSlide reads item 1 of a list of 1. Given: [[""],0]
 ```
 
-**Checked on 102 cases.**
+**Proved for every input. Checked on 102 cases.** The proof takes as true that numbers are whole.
 
 ### Casts
 
@@ -900,7 +905,7 @@ claim("nothing is lost", each * people + odd === cents);
 "given so far" isn't true in split. Given: [1,2]
 ```
 
-**Checked on 15 cases.**
+**Checked on 12 cases.**
 
 ### Loop invariants
 
@@ -924,7 +929,7 @@ claim("given so far", given === i * each + Math.min(i, odd));
 "given so far" isn't true in split. Given: [1,2]
 ```
 
-**Checked on 15 cases.**
+**Checked on 12 cases.**
 
 ### Loop measures
 
@@ -948,7 +953,7 @@ decreases(count - at);
 the measure in pageStarts went from 1 to 1, so nothing shows that it ends. Given: [1,0]
 ```
 
-**Checked on 16 cases.**
+**1 of 2 promises proved for every input. Checked on 16 cases.** The proof takes as true that numbers are whole.
 
 ### Recursion that ends
 
@@ -1026,7 +1031,7 @@ Rattle ([docs](../rattle/docs/GUIDE.md#proofs)):
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 ```
 
-**Part of the tools.** Nobody writes a proof here. The checker tries small cases. For generated screens, the prover finds a proof by itself.
+**Part of the tools.** Nobody writes a proof here. `antt-prove` turns each promise into questions for Z3, which finds the answer by itself or gives up. It covers a small part of TypeScript, and says why when it stops.
 
 ### Proof terms, checked by a small kernel
 
@@ -1034,7 +1039,7 @@ Rattle ([docs](../rattle/docs/THREAT_MODEL.md#what-is-trusted)):
 
 > The borrow checker and proof generator are not trusted, since AnTT checks their output.
 
-**Part of the tools.** Only for the layout of generated screens. `packages/prover` finds a proof that covers every order at every width. A short check with no search in it, `certificate.ts`, has to accept that proof before anything counts as proved. It works out the goals itself.
+**Part of the tools.** Only for the layout of generated screens. Proofs about functions are Z3's word. `packages/prover` finds a proof that covers every order at every width. A short check with no search in it, `certificate.ts`, has to accept that proof before anything counts as proved. It works out the goals itself.
 
 ### Proofs by hand, lemmas, separation logic
 
@@ -1042,7 +1047,7 @@ Rattle ([docs](../rattle/docs/GUIDE.md#proofs)):
 
 > Code that uses raw pointers needs [a handwritten proof](../rattle/docs/BY_HAND.md) in separation logic, which is much more work.
 
-**Not available.** There is no proof language. A rule is checked on cases or it isn't.
+**Not available.** There is no proof language. When Z3 can't show something, nobody can help it along, beyond adding a `claim`.
 
 ### Starting with no proofs, dialects
 
@@ -1076,7 +1081,7 @@ case "arrived": return m.from === s.query ?
 the result breaks "fresh", which every Search must keep. Given: [{"query":"","view":{"kind":"loading"}},{"kind":"arrived","from":"a","results":[]}]
 ```
 
-**Checked on 9,983 cases, a sample.** Every run of up to five events from the starting state, not every run.
+**Proved for every input. Checked on 9,983 cases, a sample.** Every run of up to five events from the starting state, not every run.
 
 ### `Send` and `Sync`
 

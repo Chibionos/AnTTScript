@@ -32,6 +32,7 @@
   "scripts": {
     "demo": "npm start -w anttscript-checkout-demo",
     "check": "antt check examples/shop/src",
+    "prove": "antt-prove examples",
     "test": "npm run types && npm run test:fast",
     "test:fast": "node --test --test-force-exit \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
     "test:browser": "node --test --test-force-exit \"packages/*/browser-test/*.test.ts\" \"apps/*/browser-test/*.test.ts\"",

@@ -16,5 +16,6 @@
     "anttscript-checker": "*",
     "anttscript-screen": "*",
     "z3-solver": "5.5.0"
-  }
+  },
+  "description": "Proves what it can: generated layouts for every order, and small functions for every input."
 }
