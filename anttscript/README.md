@@ -137,7 +137,7 @@ Ask for any change to a checkout, fair or not. A new screen appears only if it k
 
 ## Adding it to a project
 
-**[Is it ready for production?](PRODUCTION.md) Not yet.** That page lists what is met, what isn't, and what has never been run.
+**[Is it ready for production?](PRODUCTION.md) Not yet.** That page lists what is met, what isn't, and what has never been run. [What comes next](PLAN.md).
 
 Nothing is on npm yet, so for now this takes a copy of this repo. `npm run pack` writes the packages to `.antt/packages`. In your project:
 

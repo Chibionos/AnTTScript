@@ -44,6 +44,8 @@ This is the bar. It was written after most of the work, so read it as a list of 
 
 ## What would change this page
 
+[PLAN.md](PLAN.md) has the order, with the pull request comment and the editor extension.
+
 1. `sh start test` on a machine with Chromium. That settles number 4, one way or the other.
 2. A copy of the workflows in place, and one pull request through them. That settles 6 and 7.
 3. One team, one month, with the findings it ignored counted.
