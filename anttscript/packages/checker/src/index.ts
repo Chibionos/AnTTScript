@@ -6,3 +6,6 @@ export * from "./pictures.ts";
 export * from "./report.ts";
 export * from "./approval.ts";
 export * from "./ci.ts";
+export * from "./moves.ts";
+export * from "./effects.ts";
+export * from "./exact.ts";

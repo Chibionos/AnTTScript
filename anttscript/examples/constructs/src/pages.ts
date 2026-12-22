@@ -1,0 +1,14 @@
+import { decreases, ensures, exact, requires, total } from "anttscript";
+
+/** Where each page of results starts. */
+export function pageStarts(count: number, size: number): number[] {
+  total(); exact();
+  requires(Number.isSafeInteger(count) && Number.isSafeInteger(size) && 0 <= count && count < 100 && 0 < size);
+  ensures<number[]>({ onTheGrid: r => r.every(at => at % size === 0) });
+  const starts: number[] = [];
+  for (let at = 0; at < count; at += Math.min(size, count - at)) {
+    decreases(count - at);
+    starts.push(at);
+  }
+  return starts;
+}

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { checkBehavior, place, program, show } from "./behavior.ts";
-import type { Outcome } from "./behavior.ts";
+import type { Assumption, Outcome } from "./behavior.ts";
 import { checkContracts, findContracts, hasBrowser } from "./contracts.ts";
 import type { ContractResult } from "./contracts.ts";
 import { comment, fileReport, finish, headline, html } from "./report.ts";
@@ -55,8 +55,8 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
 
   const dir = resolve(target), out = resolve(String(flags.get("--out") ?? ".antt/report"));
   const all = sources(dir), withPromises = all.filter(f => imported(parse(f, readFileSync(f, "utf8"))).size > 0);
-  const prog = program(all), behavior: Outcome[] = [], problems: Problem[] = [];
-  for (const f of withPromises) { const r = await checkBehavior(f, prog); behavior.push(...r.outcomes); problems.push(...r.problems); }
+  const prog = program(all), behavior: Outcome[] = [], problems: Problem[] = [], assumed: Assumption[] = [];
+  for (const f of withPromises) { const r = await checkBehavior(f, prog); behavior.push(...r.outcomes); problems.push(...r.problems); assumed.push(...r.assumed); }
   for (const f of all) problems.push(...rawStyles(parse(f, readFileSync(f, "utf8"))));
 
   const contracts = statSync(dir).isDirectory() ? findContracts(dir) : [], wantsBrowser = !flags.has("--no-browser");
@@ -87,7 +87,7 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
   }
   // GitHub names files from the top of the repo, so the report does too.
   const root = repoRoot(dir), rel = <T extends { file: string }>(o: T): T => ({ ...o, file: relative(root, o.file) });
-  const report = finish({ base, head, browser, contracts: files.map(f => ({ ...f, file: relative(root, resolve(dir, f.file)) })), behavior: behavior.map(rel), problems: problems.map(rel) });
+  const report = finish({ base, head, browser, contracts: files.map(f => ({ ...f, file: relative(root, resolve(dir, f.file)) })), behavior: behavior.map(rel), problems: problems.map(rel), assumed: assumed.map(rel) });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
   writeFileSync(join(out, "index.html"), html(report));
@@ -95,10 +95,11 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
 
   for (const p of problems) say(`✗ ${place(p)}  ${p.message}`);
   for (const o of behavior) {
-    say(`${o.status === "checked" ? "✓" : o.status === "broken" ? "✗" : "–"} ${place(o)}  ${o.about}: ${o.promise}  ${o.status}, ${o.cases.toLocaleString("en-US")} ${o.all ? "cases" : "cases (a sample)"}`);
+    say(`${o.status === "checked" ? "✓" : o.status === "broken" ? "✗" : "–"} ${place(o)}  ${o.about}: ${o.promise}  ${o.status}${o.status === "not checked" ? "" : o.read ? " by reading the code" : `, ${o.cases.toLocaleString("en-US")} ${o.cases === 1 ? "case" : "cases"}${o.all ? "" : " (a sample)"}`}`);
     if (o.why) say(`    ${o.why}`);
     if (o.example) say(`    ${o.example.events ? `events ${show(o.example.events)}` : `input ${show(o.example.input)}`}\n    result ${show(o.example.result)}`);
   }
+  for (const a of assumed) say(`! ${place(a)}  ${a.about} takes this as true: ${a.reason}`);
   for (const c of report.contracts) {
     for (const p of c.problems) say(`✗ ${c.file}  ${p}`);
     for (const l of c.layout) say(`${l.ok ? "✓" : "✗"} ${c.file}:${l.line}  ${l.promise} ${l.say}`);
@@ -108,5 +109,5 @@ export async function main(argv: string[], say: (s: string) => void = console.lo
   if (contracts.length && !browser) say(`– ${contracts.length} contracts not checked: ${wantsBrowser ? "Chromium isn't installed. Run: npx playwright install chromium" : "--no-browser was set"}`);
   say(`\n${headline(report)}\n${relative(process.cwd(), join(out, "index.html"))}`);
   // 0: all kept. 1: something broke. 2: something wasn't checked. 3: waiting for a person.
-  return report.broken ? 1 : !browser && wantsBrowser ? 2 : report.needsApproval ? 3 : 0;
+  return report.broken ? 1 : (!browser && wantsBrowser) || behavior.some(o => o.status === "not checked") ? 2 : report.needsApproval ? 3 : 0;
 }

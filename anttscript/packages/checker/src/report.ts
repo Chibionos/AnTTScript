@@ -1,5 +1,5 @@
 // One report for the terminal, the pull request comment and the extension.
-import type { Outcome } from "./behavior.ts";
+import type { Assumption, Outcome } from "./behavior.ts";
 import { show } from "./behavior.ts";
 import type { ContractResult, Range } from "./contracts.ts";
 import { shotName } from "./contracts.ts";
@@ -23,6 +23,8 @@ export interface AnttReport {
   /** False means the browser part didn't run. That is never a pass. */
   browser: boolean;
   contracts: FileReport[]; behavior: Outcome[]; problems: Problem[];
+  /** Facts taken as true. Everything above rests on them. */
+  assumed?: Assumption[];
   broken: number; needsApproval: number; notChecked: number;
 }
 
@@ -73,8 +75,10 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 export function headline(r: AnttReport): string {
   if (!r.browser) return r.broken ? `${count(r.broken, "promise")} broken, and the browser checks didn't run` : "The browser checks didn't run, so this isn't a pass";
   if (r.broken) return `${count(r.broken, "promise is", "promises are")} broken`;
+  const left = r.behavior.filter(o => o.status === "not checked").length;
+  if (left) return `${count(left, "promise")} couldn't be checked, so this isn't a pass`;
   if (r.needsApproval) return `Every promise was kept. ${count(r.needsApproval, "picture needs", "pictures need")} a person's approval`;
-  return "Every promise was kept, and no picture changed";
+  return r.contracts.length ? "Every promise was kept, and no picture changed" : "Every promise was kept";
 }
 
 /** `imageUrl` turns a picture's file name into an address, or null when pictures can't be shown. */
@@ -98,6 +102,7 @@ export function comment(r: AnttReport, imageUrl: (name: string) => string | null
   }
   const ok = r.behavior.filter(o => o.status === "checked").length;
   if (ok) out.push("", `${count(ok, "promise", "promises")} about functions and data held in every case tried. That is testing, not proof.`);
+  if (r.assumed?.length) out.push("", "Taken as true, with no check:", ...r.assumed.map(a => `- ${md(a.file)}:${a.line} **${md(a.about)}**: ${md(a.reason)}`));
   if (r.needsApproval) out.push("", "A changed picture passes once someone who didn't write the change approves this pull request.");
   return out.join("\n").slice(0, 65_000);
 }
@@ -109,6 +114,6 @@ export function html(r: AnttReport): string {
 :root{color-scheme:light dark}body{font:16px/1.5 system-ui;margin:0 auto;max-width:1100px;padding:24px}h1{font-size:30px;line-height:1.1}h2{margin-top:36px;overflow-wrap:anywhere}ul{list-style:none;padding:0}
 li{padding:6px 0 6px 30px;position:relative;overflow-wrap:anywhere}li:before{position:absolute;left:0}.ok:before{content:"✓";color:#0a7d46}.bad:before{content:"✗";color:#d02b10}.skip:before{content:"–"}
 .look{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 28px}figure{margin:0}img{max-width:100%;border:1px solid #8886}code{font-size:14px}</style>
-<h1>${esc(headline(r))}</h1><ul>${r.problems.map(p => row(false, `${esc(p.file)}:${p.line} ${esc(p.message)}`)).join("")}${r.behavior.map(o => row(o.status === "not checked" ? null : o.status === "checked", `<b>${esc(o.about)}</b> ${esc(o.promise)}: ${o.status}, ${count(o.cases, "case")}${o.all ? "" : " (a sample)"}. ${esc(o.why ?? "")}${o.example ? `<br><code>${esc(show(o.example))}</code>` : ""}`)).join("")}</ul>
+<h1>${esc(headline(r))}</h1><ul>${r.problems.map(p => row(false, `${esc(p.file)}:${p.line} ${esc(p.message)}`)).join("")}${r.behavior.map(o => row(o.status === "not checked" ? null : o.status === "checked", `<b>${esc(o.about)}</b> ${esc(o.promise)}: ${o.status}${o.read ? " by reading the code" : `, ${count(o.cases, "case")}${o.all ? "" : " (a sample)"}`}. ${esc(o.why ?? "")}${o.example ? `<br><code>${esc(show(o.example))}</code>` : ""}`)).join("")}${(r.assumed ?? []).map(a => row(null, `<b>${esc(a.about)}</b> takes this as true: ${esc(a.reason)}`)).join("")}</ul>
 ${r.contracts.map(c => `<h2>${esc(c.file)}</h2><ul>${c.problems.map(p => row(false, esc(p))).join("")}${c.layout.map(l => row(l.ok, `<b>${esc(l.promise)}</b> ${esc(l.say)}`)).join("")}${c.styles.map(s => row(s.ok, `<b>${esc(s.part)}</b> tokens: ${esc(s.say)}`)).join("")}</ul>${c.looks.map(l => `<h3>${esc(l.look)}, ${esc(l.theme)}, ${l.width} px: ${l.status}</h3><div class="look">${pic(l.before, "Before")}${pic(l.after, "After")}${pic(l.diff, `${l.changedPixels} pixels differ`)}</div>`).join("")}`).join("")}</html>`;
 }

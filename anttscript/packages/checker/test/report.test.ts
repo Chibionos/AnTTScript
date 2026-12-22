@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PNG } from "pngjs";
-import { approvedBy, comment, comparePictures, fileReport, finish, headline, html } from "../src/index.ts";
+import { approvedBy, comment, comparePictures, fileReport, finish, headline, html, verdict } from "../src/index.ts";
 import type { ContractResult, Review } from "../src/index.ts";
 
 const picture = (paint: (x: number, y: number) => number[] = () => [31, 63, 214, 255], w = 20, h = 10) => {
@@ -16,6 +16,11 @@ const make = (head: ContractResult, base: ContractResult | null, again = base) =
   return { r: finish({ base: "b", head: "h", browser: true, contracts: [f], behavior: [], problems: [] }), files };
 };
 
+test("something that couldn't be checked is never called a pass", () => {
+  const r = finish({ base: null, head: null, browser: true, contracts: [], behavior: [{ file: "a.ts", line: 1, about: "f", promise: "x", status: "not checked", cases: 0, all: false, why: "no" }], problems: [], assumed: [{ file: "a.ts", line: 2, about: "f", reason: "<b>sorted</b>" }] });
+  assert.match(headline(r), /isn't a pass/); assert.equal(verdict(r, "someone").state, "failure");
+  assert.match(comment(r, () => null), /Taken as true/); assert.doesNotMatch(html(r), /<b>sorted/);
+});
 test("a drawing that didn't change is the same", () => {
   assert.equal(comparePictures(picture(), picture()).changed, 0);
   assert.equal(headline(make(result(picture()), result(picture())).r), "Every promise was kept, and no picture changed");

@@ -81,7 +81,7 @@ test("ensures is checked at every return, and not in inner functions", async () 
   assert.equal(r.outcomes[0]!.status, "broken"); assert.deepEqual(r.outcomes[0]!.example!.input, [3]);
 });
 test("what it can't try is reported as not checked, never as a pass", async () => {
-  const r = await given(`${head}export function f(g: () => number): number { ensures<number>({ x: () => true }); return g(); }`);
+  const r = await given(`${head}export function f(g: unknown): number { ensures<number>({ x: () => true }); return g ? 1 : 0; }`);
   assert.equal(r.outcomes[0]!.status, "not checked");
   const none = await given(`${head}export function f(n: number): number { requires(n > 1000); ensures<number>({ x: () => false }); return n; }`);
   assert.equal(none.outcomes[0]!.status, "not checked");

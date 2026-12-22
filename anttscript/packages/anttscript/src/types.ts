@@ -6,6 +6,24 @@ export type Rules<T> = { readonly [name: string]: (value: T) => boolean };
 export type Ghost<T> = { readonly __ghost: T };
 export interface Viewer { readonly id: string }
 
+declare const tag: unique symbol;
+/** A value that has to be used exactly once, such as a payment to send. */
+export type Once<T> = { readonly [tag]: "once"; readonly __value: T };
+/** A value that may be thrown away, and never used twice. */
+export type AtMostOnce<T> = { readonly [tag]: "at most once"; readonly __value: T };
+/** A value you may use only until the function you lent it to returns. */
+export type Borrowed<T> = T & { readonly [tag]?: "borrowed" };
+/** What can cross to a worker or from a server to the browser. Anything else becomes `never`. */
+export type Sendable<T> = T extends string | number | boolean | bigint | null | undefined | Date | RegExp ? T
+  : T extends (...args: never[]) => unknown ? never : T extends symbol ? never
+  : T extends ReadonlyMap<infer K, infer V> ? ReadonlyMap<Sendable<K>, Sendable<V>> : T extends ReadonlySet<infer V> ? ReadonlySet<Sendable<V>>
+  : { [K in keyof T]: Sendable<T[K]> };
+
+/** What a function does besides returning a value. */
+export type Effect = "network" | "storage" | "clock" | "random" | "timer" | "page" | "log";
+/** One call that a function made through an argument it was given. */
+export interface Call { readonly name: string; readonly args: readonly unknown[] }
+
 export type ColorToken = "surface" | "panel" | "text" | "muted" | "faint" | "primary" | "onPrimary" | "danger" | "onDanger" | "quiet" | "onQuiet";
 export type RadiusToken = "none" | "sm" | "md" | "lg";
 

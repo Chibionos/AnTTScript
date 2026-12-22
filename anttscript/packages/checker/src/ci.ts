@@ -61,6 +61,8 @@ export interface Verdict { state: "success" | "failure" | "pending"; description
 export function verdict(report: AnttReport, approver: string | null): Verdict {
   if (report.broken) return { state: "failure", description: `${report.broken} broken` };
   if (!report.browser) return { state: "failure", description: "The browser checks didn't run" };
+  const left = report.behavior.filter(o => o.status === "not checked").length;
+  if (left) return { state: "failure", description: `${left} couldn't be checked` };
   if (report.needsApproval && !approver) return { state: "pending", description: `${report.needsApproval} changed pictures wait for a person's approval` };
   return { state: "success", description: report.needsApproval ? `Every promise kept. Pictures approved by ${approver}` : "Every promise kept, no picture changed" };
 }

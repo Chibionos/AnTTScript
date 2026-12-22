@@ -1,3 +1,8 @@
+<!-- Added by this fork. Everything below the line is Rattle's own README, unchanged. -->
+> **This fork adds [AnTTScript](anttscript/README.md)**, which tries Rattle's constructs on TypeScript for web pages. It is an independent project, not made or endorsed by Anthropic. [Every construct, with an example](anttscript/GUIDE.md).
+
+---
+
 # Rattle
 
 Research preview. Not maintained and not accepting contributions.
