@@ -84,6 +84,7 @@ export function headline(r: AnttReport): string {
   const left = r.behavior.filter(o => o.status === "not checked").length;
   if (left) return `${count(left, "promise")} couldn't be checked, so this isn't a pass`;
   if (r.needsApproval) return `Every promise was kept. ${count(r.needsApproval, "picture needs", "pictures need")} a person's approval`;
+  if (!r.contracts.length && !r.behavior.length) return "Nothing is promised here yet, and no built-in rule has a new finding";
   return r.contracts.length ? "Every promise was kept, and no picture changed" : "Every promise was kept";
 }
 

@@ -1,0 +1,2 @@
+:root { --button: #1f3fd6; --on-button: #ffffff; }
+.button { background: var(--button); color: var(--on-button); }

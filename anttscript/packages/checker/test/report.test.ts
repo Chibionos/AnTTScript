@@ -27,7 +27,7 @@ test("a drawing that didn't change is the same", () => {
 });
 test("one pixel off by one shade is a change", () => {
   const d = comparePictures(picture(), picture((x, y) => (x === 3 && y === 3 ? [31, 63, 215, 255] : [31, 63, 214, 255])));
-  assert.equal(d.changed, 1); assert.ok(d.diff);
+  assert.equal(d.changed, 1); assert.ok(d.diff); assert.deepEqual(d.box, { left: 3, right: 16, top: 3, bottom: 6 });
 });
 test("a different size is a change", () => assert.equal(comparePictures(picture(), picture(undefined, 20, 11)).changed, 20));
 test("a changed or new look waits for a person", () => {

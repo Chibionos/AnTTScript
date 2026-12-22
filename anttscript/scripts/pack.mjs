@@ -3,7 +3,7 @@
 // package stays "private" so that npm would refuse to.
 //   node scripts/pack.mjs [folder for the .tgz files]
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -12,7 +12,7 @@ const tsc = join(root, "node_modules/typescript/bin/tsc");
 /** In this order, since the later ones use the types of the first. */
 export const packages = [
   { dir: "anttscript", include: ["src"], copy: { "src/antt.css": "dist/src/antt.css" } },
-  { dir: "checker", include: ["src", "browser"], bin: true },
+  { dir: "checker", include: ["src", "browser"], bin: true, copy: { skill: "skill" } },
   { dir: "screen", include: ["src"] },
 ];
 const read = p => JSON.parse(readFileSync(p, "utf8")), versions = Object.fromEntries(packages.map(p => { const m = read(join(root, "packages", p.dir, "package.json")); return [m.name, m.version]; }));
@@ -32,7 +32,7 @@ export function build(p) {
     compilerOptions: { noEmit: false, declaration: true, outDir: "dist-package/dist", rootDir: ".", target: "ES2023", rewriteRelativeImportExtensions: true, ...(p.dir === "anttscript" ? {} : { paths: { anttscript: [`${lib}/index.d.ts`], "anttscript/*": [`${lib}/*.d.ts`] } }) },
   }));
   try { execFileSync(process.execPath, [tsc, "-p", config], { stdio: "inherit" }); } finally { rmSync(config); }
-  for (const [a, b] of Object.entries(p.copy ?? {})) cpSync(join(from, a), join(to, b));
+  for (const [a, b] of Object.entries(p.copy ?? {})) cpSync(join(from, a), join(to, b), { recursive: true });
   const m = read(join(from, "package.json"));
   if (p.bin) {
     mkdirSync(join(to, "bin"));
@@ -43,10 +43,11 @@ export function build(p) {
     name: m.name, version: m.version, private: true, description: m.description, license: "Apache-2.0", type: "module",
     ...(m.bin ? { bin: m.bin } : {}), exports: Object.fromEntries([...Object.entries(m.exports).map(([k, v]) => [k, entry(v)]), ["./package.json", "./package.json"]]),
     types: types(typeof m.exports["."] === "string" ? m.exports["."] : m.exports["."].default),
-    files: ["dist", ...(p.bin ? ["bin"] : [])], sideEffects: m.sideEffects ?? false, engines: { node: ">=22.18" },
+    files: ["dist", ...(p.bin ? ["bin", "skill"] : []), "LICENSE", "NOTICE"], sideEffects: m.sideEffects ?? false, engines: { node: ">=22.18" },
     ...(m.dependencies ? { dependencies: own(m.dependencies) } : {}), ...(m.peerDependencies ? { peerDependencies: m.peerDependencies, peerDependenciesMeta: m.peerDependenciesMeta } : {}),
   }, null, 2) + "\n");
   cpSync(join(from, "README.md"), join(to, "README.md"));
+  for (const f of ["LICENSE", "NOTICE"]) if (existsSync(join(root, f))) cpSync(join(root, f), join(to, f));
   return to;
 }
 export function pack(out) {

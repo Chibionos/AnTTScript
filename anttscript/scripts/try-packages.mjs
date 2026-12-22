@@ -1,7 +1,7 @@
 // Packs each package, installs it into an empty project the way a person would,
 // and uses it there. Runs once with npm and once with Bun, if Bun is here.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ const run = (cwd, cmd, args) => { const r = spawnSync(cmd, args, { cwd, encoding
 const has = cmd => run(work, cmd, ["--version"]).code === 0;
 
 const made = pack(join(work, "packages")), names = Object.keys(made);
-for (const [name, p] of Object.entries(made)) say(p.files.every(f => /^(dist|bin)\/|^package\.json$|^README\.md$/.test(f)) && !p.files.some(f => /\/test\/|[^d]\.tsx?$|tsconfig/.test(f)), `${name} holds only what it should: ${p.files.length} files`);
+for (const [name, p] of Object.entries(made)) say(p.files.every(f => /^(dist|bin|skill)\/|^package\.json$|^README\.md$|^LICENSE$|^NOTICE$/.test(f)) && !p.files.some(f => /\/test\/|[^d]\.tsx?$|tsconfig/.test(f)), `${name} holds only what it should: ${p.files.length} files`);
 
 const tools = [
   { name: "npm", add: ["npm", ["install", "--no-audit", "--no-fund"]], js: ["node", []], bin: ["npx", ["--no-install", "antt"]] },
@@ -54,6 +54,14 @@ console.log(JSON.stringify({ half: half(take(once(8))), good: check(goodScreen, 
   say(bad.code === 1 && /used already/.test(bad.out) && /given so far/.test(bad.out), `${t.name}: antt check finds both bugs`, bad.out);
   const strip = run(app, t.bin[0], [...t.bin[1], "strip", "src/split-bill.ts", "--drop-requires"]);
   say(strip.code === 0 && !/anttscript|ensures|claim/.test(strip.out), `${t.name}: antt strip leaves plain TypeScript`, strip.out);
+  const start = run(app, t.bin[0], [...t.bin[1], "init"]), again = run(app, t.bin[0], [...t.bin[1], "init"]);
+  say(start.code === 0 && existsSync(join(app, ".claude/skills/anttscript/SKILL.md")) && !/^wrote/m.test(again.out), `${t.name}: antt init sets a project up once`, start.out + again.out);
+  // The component rules and `life` use the project's own React.
+  const react = run(app, t.add[0], [t.name === "Bun" ? "add" : "install", ...(t.name === "Bun" ? ["-d"] : ["--save-dev", "--no-audit", "--no-fund"]), "react@19", "react-dom@19", "jsdom@29", "@types/react@19"]);
+  say(react.code === 0, `${t.name}: React and jsdom can be added beside it`, react.out);
+  for (const side of ["src", "broken"]) cpSync(join(root, "examples/life", side), join(app, "life", side), { recursive: true });
+  const kept = run(app, t.bin[0], [...t.bin[1], "check", "life/src"]), lost = run(app, t.bin[0], [...t.bin[1], "check", "life/broken"]);
+  say(kept.code === 0 && lost.code === 1 && /after down, escape, click/.test(lost.out), `${t.name}: a component is used in every order, and the broken one is found`, kept.out + lost.out);
   if (t.own) {
     const bun = run(app, "bun", ["--bun", "node_modules/anttscript-checker/bin/antt.mjs", "check", "broken"]);
     say(bun.code === 1 && /used already/.test(bun.out) && /given so far/.test(bun.out), "Bun runs the checker itself, with no Node", bun.out);
@@ -63,6 +71,14 @@ console.log(JSON.stringify({ half: half(take(once(8))), good: check(goodScreen, 
 const esbuild = await import("esbuild"), app = join(work, "npm");
 const out = (await esbuild.build({ entryPoints: [join(app, "src/split-bill.ts")], bundle: true, minify: true, format: "esm", write: false, treeShaking: true })).outputFiles[0].text;
 say(!/addsUp|nothing is lost|given so far/.test(out), `a production bundle drops the promises: ${out.length} bytes`, out);
+
+for (const [react, jsdom] of [["18", "26"], ["19", "26"], ["19", "31"]]) {
+  const at = join(work, `react-${react}-jsdom-${jsdom}`), base = JSON.parse(readFileSync(join(work, "npm/package.json"), "utf8"));
+  mkdirSync(at); cpSync(join(root, "examples/life"), join(at, "life"), { recursive: true }); rmSync(join(at, "life/package.json"));
+  writeFileSync(join(at, "package.json"), JSON.stringify({ ...base, devDependencies: { ...base.devDependencies, react, "react-dom": react, jsdom, "@types/react": react } }));
+  const got = run(at, "npm", ["install", "--no-audit", "--no-fund"]), kept = run(at, "npx", ["--no-install", "antt", "check", "life/src"]), lost = run(at, "npx", ["--no-install", "antt", "check", "life/broken"]);
+  say(got.code === 0 && kept.code === 0 && lost.code === 1 && lost.out.match(/^✗/gm)?.length === 1, `React ${react} with jsdom ${jsdom}: the good component passes, and the broken one gives its one bug`, got.out + kept.out + lost.out);
+}
 
 rmSync(work, { recursive: true, force: true });
 for (const p of ["anttscript", "checker", "screen"]) rmSync(join(root, "packages", p, "dist-package"), { recursive: true, force: true });

@@ -2,9 +2,10 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
-import type { Frame, Page } from "playwright";
+import type { Frame, Page, Route } from "playwright";
 import ts from "ts-ast";
 import { browserFile, cssPath, fontFile, here, packagesNearby } from "./paths.ts";
+import { comparePictures } from "./pictures.ts";
 import { lineOf, parse } from "./source.ts";
 
 export type Range = [number, number];
@@ -25,10 +26,11 @@ export function findContracts(dir: string): string[] {
 }
 
 /** Where each look, style and layout rule is written, so results can sit beside the code. */
-export function contractLines(file: string): Record<"looks" | "styles" | "layout", Record<string, number>> {
-  const sf = parse(file, readFileSync(file, "utf8")), out = { looks: {}, styles: {}, layout: {} } as Record<string, Record<string, number>>;
+export function contractLines(file: string): Record<"looks" | "styles" | "layout" | "browser", Record<string, number>> {
+  const sf = parse(file, readFileSync(file, "utf8")), out = { looks: {}, styles: {}, layout: {}, browser: {} } as Record<string, Record<string, number>>;
   const visit = (n: ts.Node): void => {
     if (ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.initializer)) {
+      if (n.name.getText(sf) === "browser") out.browser!.at ??= lineOf(sf, n);
       const name = n.name.getText(sf), list = name === "promises" ? "layout" : name === "looks" || name === "styles" ? name : null;
       if (list) for (const p of n.initializer.properties) if (p.name) out[list]![ts.isStringLiteral(p.name) ? p.name.text : p.name.getText(sf)] = lineOf(sf, p);
     }
@@ -69,6 +71,33 @@ async function draw(page: Page, inner: Page | Frame, file: string, look: string,
   if (l.focus) await inner.focus(`[data-part="${l.focus}"]`, { timeout: 2000 });
 }
 
+/** Moves a finger sideways from the middle of a part. True when the browser cancels it to scroll instead. */
+async function dragByTouch(page: Page, part: string): Promise<boolean> {
+  const at = page.locator(`[data-part="${part}"]`).first(), box = await at.boundingBox();
+  if (!box) return true;
+  await at.evaluate(el => { (window as any).anttCanceled = false; el.addEventListener("pointercancel", () => { (window as any).anttCanceled = true; }); });
+  const touch = await page.context().newCDPSession(page), y = box.y + box.height / 2, x = box.x + box.width / 2;
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 12; i++) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + i * 6, y }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await touch.detach();
+  return page.evaluate("window.anttCanceled") as Promise<boolean>;
+}
+/** Compares pictures with and without a part, so it sees the pixels that were drawn and not the numbers in the layout. */
+async function offCenter(page: Page, part: string, within: string): Promise<string | null> {
+  const outer = page.locator(`[data-part="${within}"]`).first(), inner = page.locator(`[data-part="${part}"]`).first();
+  const seen = await outer.screenshot({ animations: "disabled" });
+  await inner.evaluate(el => { (el as HTMLElement).style.setProperty("visibility", "hidden", "important"); });
+  const gone = await outer.screenshot({ animations: "disabled" });
+  await inner.evaluate(el => { (el as HTMLElement).style.removeProperty("visibility"); });
+  const box = comparePictures(gone, seen).box;
+  if (!box) return "it draws nothing";
+  const across = box.left - box.right, down = box.top - box.bottom;
+  return Math.abs(across) > 1 || Math.abs(down) > 1 ? `it is ${Math.abs(across) / 2} pixels off from side to side, and ${Math.abs(down) / 2} from top to bottom` : null;
+}
+
 /** Needs Playwright's Chromium. Says so when it is missing, and never passes without it. */
 export async function checkContracts(files: string[], options: CheckOptions = {}): Promise<ContractResult[]> {
   const root = options.root ?? process.cwd();
@@ -86,10 +115,11 @@ export async function checkContracts(files: string[], options: CheckOptions = {}
   try {
     // One device, one clock, no network and no motion, so a redraw is identical.
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce", locale: "en-US", timezoneId: "UTC", colorScheme: "light" });
-    await context.route("**/*", r => {
+    const serve = (r: Route) => {
       const u = new URL(r.request().url()), page = u.host === "antt.test" ? pages[u.pathname] : undefined;
       return page ? r.fulfill({ contentType: page.type, body: page.body }) : r.abort();
-    });
+    };
+    await context.route("**/*", serve);
     await context.addInitScript(() => {
       let s = 1; Math.random = () => ((s = (s * 48271) % 2147483647) / 2147483647);
       const now = Date.UTC(2026, 0, 1), RealDate = Date;
@@ -131,6 +161,23 @@ export async function checkContracts(files: string[], options: CheckOptions = {}
           await draw(outer, frame, file, look, theme, l);
           const r = (await outer.evaluate(([f, a, b, s]) => (window as any).anttSweep(f, a, b, s), [file, from, to, size] as const)) as { swept: any[]; widths: number };
           for (const s of r.swept) out.layout.push({ promise: s.promise, line: lines.layout[s.promise] ?? 1, look, theme, ok: !s.ranges.length, ranges: s.ranges, widths: r.widths, sizes: size, ...(s.error ? { why: s.error } : {}) });
+        }
+      }
+      if (d.browser) {
+        const line = lines.browser.at ?? 1, look = async (page: Page, part: string) => { for (const [name, l] of looks) { await page.setViewportSize({ width: l.width, height: 900 }); await draw(page, page, file, name, l.themes[0], l); if (await page.locator(`[data-part="${part}"]`).count()) return { name, theme: l.themes[0] as string }; } return null; };
+        const say = (promise: string, at: { name: string; theme: string } | null, why: string | null) => out.layout.push({ promise, line, look: at?.name ?? "", theme: at?.theme ?? "", ok: at !== null && why === null, ranges: [], widths: 1, sizes: {}, ...(at === null ? { why: "no look draws it" } : why ? { why } : {}) });
+        for (const part of d.browser.draggable ?? []) {
+          const at = await look(flat, part);
+          say(`${part} can be dragged by touch`, at, at && (await dragByTouch(flat, part)) ? "the browser took the drag as scrolling" : null);
+        }
+        for (const zoom of Object.keys(d.browser.centered ?? {}).length ? d.browser.zooms ?? [1, 1.25, 1.5, 2] : []) {
+          const zoomed = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: zoom, reducedMotion: "reduce", locale: "en-US", timezoneId: "UTC", colorScheme: "light" });
+          try {
+            await zoomed.route("**/*", serve);
+            const page = await zoomed.newPage();
+            await page.goto("http://antt.test/frame"); await page.waitForFunction("window.antt");
+            for (const [part, within] of Object.entries<string>(d.browser.centered)) { const at = await look(page, part); say(`${part} is in the middle of ${within} at ${zoom * 100}%`, at, at && (await offCenter(page, part, within))); }
+          } finally { await zoomed.close(); }
         }
       }
       out.problems.push(...errors.splice(0));

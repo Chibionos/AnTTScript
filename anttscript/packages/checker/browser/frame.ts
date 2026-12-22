@@ -41,6 +41,16 @@ function look(name: string): Seen {
   return { box, inside, covered };
 }
 
+/** Pieces of text whose heights overlap are on one line. */
+function linesOf(el: HTMLElement | null): number {
+  if (!el) return 0;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  let n = 0, bottom = -Infinity;
+  for (const r of [...range.getClientRects()].filter(r => r.width > 0).sort((a, b) => a.top - b.top)) { if (r.top >= bottom - 1) { n++; bottom = r.bottom; } else bottom = Math.max(bottom, r.bottom); }
+  return n;
+}
+
 /** Asks the component to notice the window's new width, then reads every promise. */
 function layoutAt(file: string, sizes: Record<string, number>): Record<string, boolean | string> {
   flushSync(() => window.dispatchEvent(new Event("resize")));
@@ -48,7 +58,7 @@ function layoutAt(file: string, sizes: Record<string, number>): Record<string, b
   const cache = new Map<string, Seen>(), see = (n: string) => { let s = cache.get(n); if (!s) cache.set(n, (s = look(n))); return s; };
   const screen: Screen = {
     width: window.innerWidth, height: window.innerHeight,
-    has: n => part(n) !== null, inside: n => see(n).inside, covered: n => see(n).covered, box: n => see(n).box,
+    has: n => part(n) !== null, inside: n => see(n).inside, covered: n => see(n).covered, box: n => see(n).box, lines: n => linesOf(part(n)),
   };
   const out: Record<string, boolean | string> = {};
   for (const [name, rule] of Object.entries(__ANTT_CONTRACTS__[file]!.contract.layout!.promises)) try { out[name] = rule(screen) === true; } catch (e) { out[name] = String(e); }
@@ -72,6 +82,7 @@ function styles(file: string): { part: string; rule: string; token: string; expe
 const describe = () => Object.fromEntries(Object.entries(__ANTT_CONTRACTS__).map(([file, c]) => [file, {
   looks: Object.fromEntries(Object.entries(c.contract.looks ?? {}).map(([n, l]) => [n, { width: l.width, themes: l.themes ?? ["light"], hover: l.hover, focus: l.focus }])),
   layout: c.contract.layout ? { width: c.contract.layout.width, trusted: c.contract.layout.trusted ?? {}, promises: Object.keys(c.contract.layout.promises) } : null,
+  browser: c.contract.browser ?? null,
   styled: Object.keys(c.contract.styles ?? {}),
 }]));
 const partsHere = () => [...document.querySelectorAll<HTMLElement>("[data-part]")].map(e => e.dataset.part!);

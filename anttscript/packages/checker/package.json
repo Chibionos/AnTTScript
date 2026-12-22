@@ -8,7 +8,9 @@
     "antt": "./bin/antt.mjs"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./vite": "./src/vite.ts",
+    "./eslint": "./src/eslint.ts"
   },
   "dependencies": {
     "anttscript": "*",
@@ -22,6 +24,7 @@
   },
   "description": "Checks anttscript promises: functions, data, layout, styles and pictures.",
   "peerDependencies": {
+    "jsdom": ">=26",
     "playwright": ">=1.50",
     "react": ">=18",
     "react-dom": ">=18"
@@ -34,6 +37,9 @@
       "optional": true
     },
     "react-dom": {
+      "optional": true
+    },
+    "jsdom": {
       "optional": true
     }
   }

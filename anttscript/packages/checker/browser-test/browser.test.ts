@@ -8,6 +8,7 @@ import * as esbuild from "esbuild";
 import { checkContracts, comparePictures, defaultCss, findContracts } from "../src/index.ts";
 import * as S from "../../screen/src/index.ts";
 import { css } from "./states.contract.ts";
+import { css as touchCss } from "./touch.contract.ts";
 import { fine } from "../../screen/test/attacks.ts";
 
 const shop = resolve(import.meta.dirname, "../../../examples/shop/src");
@@ -39,6 +40,11 @@ test("the layout is measured in every theme, and while pointed at or focused", a
   assert.deepEqual(r!.problems, []);
   assert.deepEqual(r!.layout.map(l => [l.look, l.theme, l.ok]), [["plain", "light", true], ["themes", "light", true], ["themes", "dark", false], ["pointed", "light", false], ["focused", "light", false], ["after", "light", true]]);
   assert.ok(r!.layout.every(l => l.ok || (l.ranges.length === 1 && l.ranges[0]![0] === 320 && l.ranges[0]![1] === 400)));
+});
+test("text that wraps, a drag the browser takes over and a dot off its middle are found, and nothing else", async () => {
+  const [r] = await checkContracts([join(import.meta.dirname, "touch.contract.ts")], { root: import.meta.dirname, css: touchCss, shots: false });
+  assert.deepEqual(r!.problems, []);
+  assert.deepEqual([...new Set(r!.layout.filter(l => !l.ok).map(l => l.promise.replace(/ at \d+%/, "")))].sort(), ["longFits", "offDot is in the middle of ring", "slippery can be dragged by touch"]);
 });
 test("finds every contract", () => assert.equal(findContracts(resolve(shop, "..")).length, 2));
 

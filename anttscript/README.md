@@ -135,6 +135,45 @@ Ask for any change to a checkout, fair or not. A new screen appears only if it k
 - The AI hears the promises only after it breaks one. It gets no tools, and its reply is read as data.
 - The AI is asked to follow unfair requests literally, because the host is what's being tested.
 
+## Adding it to a project
+
+Nothing is on npm yet, so for now this takes a copy of this repo. `npm run pack` writes the packages to `.antt/packages`. In your project:
+
+```sh
+npm install --save-dev /path/to/anttscript/.antt/packages/anttscript-*.tgz
+npx antt init
+```
+
+`antt init` changes no component. It writes a small config, an `antt` script, [a skill for coding agents](packages/checker/skill/SKILL.md) and a list of today's findings, so that only new ones fail. Then there are three ways in, and each works without the others:
+
+| | What it does | How long it takes |
+| --- | --- | --- |
+| **[Rules nobody has to write](RULES.md)** | 19 likely bugs that browsers, React and ARIA already define. `npx antt rules` | 5 to 12 seconds for about 2,000 files |
+| **[A component over time](LIFE.md)** | You name what a person can do, and it tries every order of three acts | About 3 seconds for a component |
+| **Promises** | What a function, its data or a screen must always do. The next section | About a second for a small folder |
+
+### In the build and the editor
+
+A broken promise can stop a Vite build the way a type error does, and cover the page in the dev server:
+
+```ts
+// vite.config.ts
+import { antt } from "anttscript-checker/vite";
+export default defineConfig({ plugins: [react(), antt()] });
+```
+
+It runs the rules and the promises about functions and data beside the build, and takes the promises out of the result: a file with promises builds to the same bytes as one without. Components, layout, pictures and proofs take longer, so they stay with `antt check` in CI.
+
+ESLint shows the same at its line, in any editor that runs it:
+
+```js
+// eslint.config.js
+import antt from "anttscript-checker/eslint";
+export default [antt.configs.recommended];
+```
+
+For Next.js and other builds, put `antt quick && ` before the build command. It does the same checks and stops on the same things.
+
 ## Writing promises
 
 About a function or its data, beside the code:
@@ -167,11 +206,14 @@ About a component, in one file beside it, such as [`Checkout.contract.ts`](examp
 | `keeps` | What every value of a type keeps | The same, plus every short run of events |
 | `law` | What holds for all arguments | The same |
 | `policy` | Who may see a field | Marks the field and looks for it in the output |
-| `contract` | Pictures, tokens and layout | A real browser, at every width in the range |
+| `contract` with `life` | What a component keeps in any order of use | In jsdom, every order of up to three acts. [More](LIFE.md) |
+| `contract` with the rest | Pictures, tokens, layout, touch and centering | A real browser, at every width in the range |
 
 ```sh
 npx antt check examples/shop/src               # every promise in a folder
 npx antt check examples/shop/src --base main   # and compare pictures with main
+npx antt quick examples/shop/src               # only what is fast enough for every save
+npx antt rules examples/shop/src               # only the rules nobody has to write
 npx antt look examples/shop/src ready          # one look as a PNG, for an AI to see
 npx antt strip file.ts                         # the file with its promises removed
 ```
@@ -237,6 +279,7 @@ Trusted: the browser, the checker, the layout rules, the letter widths read from
 | `packages/prover` | `anttscript-prover`: the `antt-prove` command, and proofs that a layout fits every order |
 | `packages/extension` | The Chrome extension for pull requests |
 | `apps/checkout-demo` | The demo |
+| `examples/rules`, `examples/life` | Each built-in rule, and a component over time, each with a broken twin |
 | `examples/constructs` | One small file for each construct, with its bug in `broken/` |
 | `examples/real-bugs` | 40 real bug fixes, and small copies of the 13 it catches |
 | `examples/shop` | A small shop, with the same bugs people ship in `broken/` |

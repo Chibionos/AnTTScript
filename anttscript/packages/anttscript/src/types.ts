@@ -47,10 +47,56 @@ export interface Screen {
   inside(part: string): boolean;
   /** Something else is drawn on top of the part. */
   covered(part: string): boolean;
+  /** How many lines the part's text takes, in the font the browser used. */
+  lines(part: string): number;
   box(part: string): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
 }
 
+/**
+ * A part is named by its `data-part` or `data-testid`, by a CSS selector such as
+ * `#menu` or `[role=listbox]`, or by what a screen reader calls it, such as `Save`.
+ */
+export interface Person {
+  press(part: string): void;
+  /** Replaces what the box holds, one letter at a time. */
+  type(part: string, text: string): void;
+  /** Presses a key in whatever has the focus. */
+  key(key: string, how?: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean; composing?: boolean }): void;
+  focus(part: string): void;
+  hover(part: string): void;
+  /** Lets time pass, so that timers run. */
+  wait(ms: number): void;
+}
+/** The component on a page, as a person finds it. */
+export interface Page {
+  has(part: string): boolean;
+  count(part: string): number;
+  text(part: string): string;
+  value(part: string): string;
+  /** An attribute, or null when it isn't there. */
+  attr(part: string, name: string): string | null;
+  /** Whether the focus is on this part or inside it. */
+  focused(part: string): boolean;
+}
+/** How a component behaves over time, in any order of use. */
+export interface Life<P> {
+  /** The props it can start with. Functions in them are watched. */
+  starts: { readonly [name: string]: P };
+  /** What a person can do. An act that can't be done, because its part isn't there, is skipped. */
+  acts?: { readonly [name: string]: ((person: Person) => void) | { readonly props: Partial<P> } };
+  /** Rules that hold at the start and after every act. `acts` names what was done so far, the latest last. */
+  keeps?: { readonly [name: string]: (page: Page, acts: readonly string[]) => boolean };
+  /** Rules about the calls it makes through its props. */
+  calls?: Rules<readonly Call[]>;
+  /** Built-in rules that don't apply to this component, each with the reason. */
+  except?: { readonly [K in LifeRule]?: string };
+}
+/** Held for every component, with nothing written. */
+export type LifeRule = "ids" | "references" | "focus" | "errors" | "twice" | "hidden" | "server" | "leftovers";
+
 export interface Contract<P> {
+  /** What holds however it is used. This part needs no browser. */
+  life?: Life<P>;
   /** Named states to draw. No picture is stored. */
   looks?: { readonly [name: string]: Look<P> };
   /** The exact token for each named part, in every look and theme. */
@@ -61,6 +107,15 @@ export interface Contract<P> {
     /** Sizes to assume for a part, which the checker tries at both ends. */
     trusted?: { readonly [part: string]: readonly [min: number, max: number] };
     promises: { readonly [name: string]: (screen: Screen) => boolean };
+  };
+  /** What only a browser's own drawing and touch can show, in the first look that has the part. */
+  browser?: {
+    /** Parts that a finger can drag sideways, without the page taking the drag as scrolling. */
+    draggable?: readonly string[];
+    /** Parts whose drawn pixels sit in the middle of another part, at each zoom. */
+    centered?: { readonly [part: string]: string };
+    /** Default 1, 1.25, 1.5 and 2. */
+    zooms?: readonly number[];
   };
 }
 export interface Contracted<P> { readonly view: (props: P) => unknown; readonly contract: Contract<P> }
