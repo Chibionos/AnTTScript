@@ -1,0 +1,29 @@
+/* Generated from packages/screen/src/tokens.ts. Don't edit. */
+:root {
+  --antt-surface: #ffffff;
+  --antt-panel: #eef1f8;
+  --antt-text: #12162a;
+  --antt-muted: #565d75;
+  --antt-faint: #c3c8d6;
+  --antt-primary: #1f3fd6;
+  --antt-onPrimary: #ffffff;
+  --antt-danger: #b3261e;
+  --antt-onDanger: #ffffff;
+  --antt-quiet: #dfe4f2;
+  --antt-onQuiet: #12162a;
+  --antt-radius-none: 0px; --antt-radius-sm: 6px; --antt-radius-md: 12px; --antt-radius-lg: 20px;
+}
+:root[data-theme="dark"] {
+  --antt-surface: #12162a;
+  --antt-panel: #1e2440;
+  --antt-text: #eef1fb;
+  --antt-muted: #aab1cb;
+  --antt-faint: #3a4163;
+  --antt-primary: #9db0ff;
+  --antt-onPrimary: #0b1030;
+  --antt-danger: #ff9d94;
+  --antt-onDanger: #3b0703;
+  --antt-quiet: #2c345a;
+  --antt-onQuiet: #eef1fb;
+}
+body { background: var(--antt-surface); color: var(--antt-text); }

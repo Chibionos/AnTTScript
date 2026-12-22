@@ -1,0 +1,10 @@
+{
+  "name": "@antt/checker",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": { "antt": "./bin/antt.mjs" },
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "anttscript": "*" },
+  "scripts": { "test": "node --test \"test/*.test.ts\"" }
+}

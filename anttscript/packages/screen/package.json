@@ -4,5 +4,6 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts", "./font-metrics": "./src/font-metrics.ts" },
+  "dependencies": { "anttscript": "*" },
   "scripts": { "test": "node --test \"test/*.test.ts\"" }
 }

@@ -13,10 +13,12 @@ export interface Placed {
   x: number; y: number; w: number; h: number;
   background?: Color; color?: Color; size?: number; strong?: boolean; radius: number;
   lines: TextLine[]; ownWords?: string;
+  /** A word didn't fit on a line and was cut in two. */
+  split?: boolean;
 }
 export interface Scene { width: number; height: number; boxes: Placed[] }
 
-const LABEL_PAD = 20, AMOUNT_GAP = 16, MIN_LABEL = 40;
+const LABEL_PAD = 20, AMOUNT_GAP = 16;
 const up = Math.ceil;
 
 interface Built { w: number; h: number; boxes: Placed[] }
@@ -44,17 +46,19 @@ export function layout(screen: Screen, width: number, order: Order, phase: Phase
 
   function buildText(n: Text, id: number, w: number): Built {
     const lh = lineHeight(n.size), lines: TextLine[] = [];
-    let y = 0;
+    let y = 0, split = false;
+    const widest = (text: string) => Math.max(0, ...text.split(" ").map(word => up(textWidth(word, n.size, n.strong))));
     const put = (text: string, x: number) => lines.push({ text, x, y, w: up(textWidth(text, n.size, n.strong)) });
-    if (n.text !== undefined) for (const t of wrap(n.text, w, n.size, n.strong)) { put(t, 0); y += lh; }
+    if (n.text !== undefined) { split = widest(n.text) > w; for (const t of wrap(n.text, w, n.size, n.strong)) { put(t, 0); y += lh; } }
     else for (const l of slotLines(n.slot!, order)) {
       const aw = up(textWidth(l.amount, n.size, n.strong)), room = w - aw - AMOUNT_GAP;
-      const beside = room >= MIN_LABEL || room >= textWidth(l.label, n.size, n.strong);
+      const beside = room >= widest(l.label); // otherwise the amount goes under its label
+      if (!beside && widest(l.label) > w) split = true;
       const parts = wrap(l.label, beside ? room : w, n.size, n.strong);
       parts.forEach((t, i) => { put(t, 0); if (beside && i === 0) put(l.amount, w - aw); y += lh; });
       if (!beside) { put(l.amount, 0); y += lh; }
     }
-    return { w, h: y, boxes: [{ id, parent: null, kind: "text", part: n.slot, x: 0, y: 0, w, h: y, color: n.color, size: n.size, strong: n.strong ?? false, radius: 0, lines, ownWords: n.text }] };
+    return { w, h: y, boxes: [{ id, parent: null, kind: "text", part: n.slot, x: 0, y: 0, w, h: y, color: n.color, size: n.size, strong: n.strong ?? false, radius: 0, lines, ownWords: n.text, split }] };
   }
 
   function build(n: Node, w: number): Built {

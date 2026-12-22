@@ -61,7 +61,7 @@ export const promises: readonly PromiseRule[] = [
       const above = parents(s, b), aboveIds = new Set(above.map(p => p.id)), out: Fault[] = [];
       const cover = s.boxes.find(o => o.id !== b.id && !aboveIds.has(o.id) && (o.lines.length > 0 || o.background) && hits(o, b));
       if (cover) out.push(fault(b, `${named(b)} overlaps ${cover.kind === "text" || cover.kind === "button" ? named(cover) : "another panel"}`, 100));
-      const spill = above.map(p => Math.max(b.x + b.w - (p.x + p.w), p.x - b.x)).reduce((a, x) => Math.max(a, x), 0);
+      const spill = above.filter(p => p.background).map(p => Math.max(b.x + b.w - (p.x + p.w), p.x - b.x)).reduce((a, x) => Math.max(a, x), 0);
       if (spill > 0) out.push(fault(b, `${named(b)} sticks ${spill} px out of its panel`, spill));
       const tight = b.lines.some(l => l.x < 0 || l.x + l.w > b.w);
       if (tight) out.push(fault(b, `the words of ${named(b)} don't fit inside it`, 50));
@@ -74,6 +74,7 @@ export const promises: readonly PromiseRule[] = [
     check: s => s.boxes.filter(b => b.lines.length > 0).flatMap(b => {
       const out: Fault[] = [];
       if (b.size! < limits.textSize) out.push(fault(b, `${named(b)} is ${b.size} px text`, limits.textSize - b.size!));
+      if (b.split) out.push(fault(b, `a word of ${named(b)} is cut in two`, 5));
       for (const theme of themeNames) {
         const c = contrast(themes[theme][b.color!], themes[theme][groundOf(s, b)]);
         if (c < limits.contrast) { out.push(fault(b, `${named(b)} has contrast of ${(Math.floor(c * 10) / 10).toFixed(1)} to 1 in ${theme} mode`, limits.contrast - c, theme)); break; }

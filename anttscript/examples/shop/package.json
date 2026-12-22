@@ -1,0 +1,1 @@
+{ "name": "example-shop", "version": "0.0.1", "private": true, "type": "module", "dependencies": { "anttscript": "*", "react": "*" } }

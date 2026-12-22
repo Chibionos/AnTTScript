@@ -1,0 +1,142 @@
+// Checks contracts in a real browser: exact styles, every width, and pictures.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as esbuild from "esbuild";
+import ts from "ts-ast";
+import { lineOf, parse } from "./source.ts";
+
+export type Range = [number, number];
+export interface LayoutResult { promise: string; line: number; look: string; ok: boolean; ranges: Range[]; widths: number; sizes: Record<string, number>; why?: string }
+export interface StyleResult { part: string; line: number; ok: boolean; look: string; theme: string; why?: string }
+export interface Shot { look: string; theme: string; width: number; line: number; png: Buffer }
+export interface ContractResult { file: string; layout: LayoutResult[]; styles: StyleResult[]; shots: Shot[]; problems: string[] }
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+export function findContracts(dir: string): string[] {
+  const out: string[] = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === "node_modules" || e.name.startsWith(".") || e.name === "dist") continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...findContracts(p));
+    else if (/\.contract\.tsx?$/.test(e.name)) out.push(p);
+  }
+  return out.sort();
+}
+
+/** Where each look, style and layout rule is written, so results can sit beside the code. */
+export function contractLines(file: string): Record<"looks" | "styles" | "layout", Record<string, number>> {
+  const sf = parse(file, readFileSync(file, "utf8")), out = { looks: {}, styles: {}, layout: {} } as Record<string, Record<string, number>>;
+  const visit = (n: ts.Node): void => {
+    if (ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.initializer)) {
+      const name = n.name.getText(sf), list = name === "promises" ? "layout" : name === "looks" || name === "styles" ? name : null;
+      if (list) for (const p of n.initializer.properties) if (p.name) out[list]![ts.isStringLiteral(p.name) ? p.name.text : p.name.getText(sf)] = lineOf(sf, p);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out as any;
+}
+
+export async function bundleFrame(contracts: string[], root: string): Promise<string> {
+  const entry = `${contracts.map((c, i) => `import c${i} from ${JSON.stringify(resolve(c))};`).join("\n")}
+globalThis.__ANTT_CONTRACTS__ = { ${contracts.map((c, i) => `${JSON.stringify(relative(root, c))}: c${i}`).join(", ")} };
+await import(${JSON.stringify(resolve(here, "../browser/frame.ts"))});`;
+  const built = await esbuild.build({
+    stdin: { contents: entry, resolveDir: here, loader: "ts" }, bundle: true, format: "esm", write: false, jsx: "automatic", logLevel: "silent",
+    define: { "process.env.NODE_ENV": '"production"' }, conditions: ["browser"],
+    nodePaths: [resolve(here, "../../../node_modules")], loader: { ".css": "empty" },
+  });
+  return built.outputFiles[0]!.text;
+}
+async function bundleSweep(): Promise<string> {
+  return (await esbuild.build({ entryPoints: [resolve(here, "../browser/sweep.ts")], bundle: true, format: "iife", write: false, logLevel: "silent" })).outputFiles[0]!.text;
+}
+
+export function defaultCss(): string {
+  const at = resolve(here, "../../../node_modules/@fontsource/inter/files");
+  const font = (w: number) => `@font-face{font-family:"AnTT Inter";font-weight:${w};src:url(data:font/woff2;base64,${readFileSync(join(at, `inter-latin-${w}-normal.woff2`)).toString("base64")}) format("woff2")}`;
+  return font(400) + font(600) + readFileSync(resolve(here, "../../anttscript/src/antt.css"), "utf8") +
+    `html,body{margin:0}body{font-family:"AnTT Inter",sans-serif}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}`;
+}
+
+export interface CheckOptions { root?: string; css?: string; shots?: boolean; layout?: boolean; only?: { look?: string } }
+
+/** Needs Playwright's Chromium. Says so when it is missing, and never passes without it. */
+export async function checkContracts(files: string[], options: CheckOptions = {}): Promise<ContractResult[]> {
+  const root = options.root ?? process.cwd();
+  if (!files.length) return [];
+  const { chromium } = await import("playwright");
+  const [frameJs, sweepJs] = await Promise.all([bundleFrame(files, root), bundleSweep()]);
+  const css = defaultCss() + (options.css ?? "");
+  const html = (body: string) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">${body}`;
+  const pages: Record<string, { body: string; type: string }> = {
+    "/": { type: "text/html", body: html(`<style>html,body{margin:0}iframe{border:0;height:900px;width:320px;display:block}</style><iframe src="/frame"></iframe><script>${sweepJs}</script>`) },
+    "/frame": { type: "text/html", body: html(`<style>${css}</style><body><script type="module" src="/frame.js"></script></body>`) },
+    "/frame.js": { type: "text/javascript", body: frameJs },
+  };
+  const browser = await chromium.launch();
+  try {
+    // One device, one clock, no network and no motion, so a redraw is identical.
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce", locale: "en-US", timezoneId: "UTC", colorScheme: "light" });
+    await context.route("**/*", r => {
+      const u = new URL(r.request().url()), page = u.host === "antt.test" ? pages[u.pathname] : undefined;
+      return page ? r.fulfill({ contentType: page.type, body: page.body }) : r.abort();
+    });
+    await context.addInitScript(() => {
+      let s = 1; Math.random = () => ((s = (s * 48271) % 2147483647) / 2147483647);
+      const now = Date.UTC(2026, 0, 1), RealDate = Date;
+      globalThis.Date = class extends RealDate { constructor(...a: any[]) { super(...((a.length ? a : [now]) as [any])); } static override now() { return now; } } as DateConstructor;
+    });
+    const outer = await context.newPage(), flat = await context.newPage(), errors: string[] = [];
+    flat.on("pageerror", e => errors.push(e.message));
+    await outer.goto("http://antt.test/"); await flat.goto("http://antt.test/frame");
+    const frame = outer.frames().find(f => f.url().endsWith("/frame"))!;
+    for (const p of [frame, flat]) { await p.waitForFunction("window.antt"); await p.evaluate("Promise.all([...document.fonts].map(f => f.load()))"); }
+    const about = (await flat.evaluate("antt.describe()")) as Record<string, any>;
+
+    const results: ContractResult[] = [];
+    for (const path of files) {
+      const file = relative(root, path), d = about[file], lines = contractLines(path), looks = Object.entries<any>(d.looks).filter(([n]) => !options.only?.look || n === options.only.look);
+      const out: ContractResult = { file, layout: [], styles: [], shots: [], problems: [] };
+      results.push(out);
+      if (!looks.length) { out.problems.push("it has no looks, so there is nothing to draw or measure"); continue; }
+      const named = new Set<string>();
+      for (const [look, l] of looks) for (const theme of l.themes) {
+        await flat.setViewportSize({ width: l.width, height: 900 });
+        await flat.mouse.move(0, 899);
+        await flat.evaluate(([f, n, t]) => (window as any).antt.mount(f, n, t), [file, look, theme]);
+        for (const p of (await flat.evaluate("antt.partsHere()")) as string[]) named.add(p);
+        if (l.hover) await flat.hover(`[data-part="${l.hover}"]`, { timeout: 2000 });
+        if (l.focus) await flat.focus(`[data-part="${l.focus}"]`, { timeout: 2000 });
+        for (const s of (await flat.evaluate(f => (window as any).antt.styles(f), file)) as any[]) {
+          // A part may be missing from one state. It must appear in some state, which is checked below.
+          if (s.actual === null) continue;
+          out.styles.push({ part: s.part, line: lines.styles[s.part] ?? 1, look, theme, ok: s.actual === s.expected, ...(s.actual === s.expected ? {} : { why: `${s.rule} is ${s.actual}, and the ${s.token} token is ${s.expected}` }) });
+        }
+        if (options.shots !== false) out.shots.push({ look, theme, width: l.width, line: lines.looks[look] ?? 1, png: await flat.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }) });
+      }
+      for (const p of d.styled) if (!named.has(p)) out.problems.push(`the contract styles a part named "${p}", and no look draws one`);
+      if (d.layout && options.layout !== false) {
+        const [from, to] = d.layout.width, trusted = Object.entries<Range>(d.layout.trusted);
+        for (const [p] of trusted) if (!named.has(p)) out.problems.push(`the contract trusts the size of a part named "${p}", and no look draws one`);
+        const sizes = trusted.reduce<Record<string, number>[]>((all, [p, [a, b]]) => all.flatMap(s => [{ ...s, [p]: a }, { ...s, [p]: b }]), [{}]);
+        for (const [look, l] of looks) for (const size of sizes) {
+          await frame.evaluate(([f, n, t]) => (window as any).antt.mount(f, n, t), [file, look, l.themes[0]]);
+          const r = (await outer.evaluate(([f, a, b, s]) => (window as any).anttSweep(f, a, b, s), [file, from, to, size] as const)) as { swept: any[]; widths: number };
+          for (const s of r.swept) out.layout.push({ promise: s.promise, line: lines.layout[s.promise] ?? 1, look, ok: !s.ranges.length, ranges: s.ranges, widths: r.widths, sizes: size, ...(s.error ? { why: s.error } : {}) });
+        }
+      }
+      out.problems.push(...errors.splice(0));
+    }
+    return results;
+  } finally { await browser.close(); }
+}
+
+export const shotName = (file: string, s: { look: string; theme: string }): string => `${basename(file).replace(/\.contract\.tsx?$/, "")}-${file.replace(/[^\w]+/g, "_")}-${s.look}-${s.theme}.png`;
+export function saveShots(dir: string, results: ContractResult[]): void {
+  mkdirSync(dir, { recursive: true });
+  for (const r of results) for (const s of r.shots) writeFileSync(join(dir, shotName(r.file, s)), s.png);
+}
+export const hasBrowser = async (): Promise<boolean> => { try { const { chromium } = await import("playwright"); return existsSync(chromium.executablePath()); } catch { return false; } };

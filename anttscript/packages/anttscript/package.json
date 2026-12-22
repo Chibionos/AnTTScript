@@ -1,0 +1,15 @@
+{
+  "name": "anttscript",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": { "development": "./src/dev.ts", "default": "./src/index.ts" },
+    "./layout": "./src/layout.tsx",
+    "./recorder": "./src/recorder.ts",
+    "./antt.css": "./src/antt.css"
+  },
+  "peerDependencies": { "react": ">=18" },
+  "scripts": { "test": "node --test \"test/*.test.ts\"" }
+}
