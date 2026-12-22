@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "uphold"
+version = "0.1.0"
+description = "Typed promises for ordinary Python, tried on small cases and proved where a solver can"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = []
+
+[project.optional-dependencies]
+prove = ["crosshair-tool>=0.0.118"]
+
+[project.scripts]
+uphold = "uphold.__main__:main"
+
+[project.entry-points.pytest11]
+uphold = "uphold.in_pytest"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/uphold"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+
+[tool.ruff]
+line-length = 180
+target-version = "py312"
+
+[tool.ruff.lint]
+ignore = ["BLE001"]  # the checker has to survive whatever the code it runs raises
+
+[tool.ruff.lint.per-file-ignores]
+"examples/broken/*" = ["ALL"]  # they are wrong on purpose
