@@ -66,7 +66,8 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
   if (Number(String(React.version).split(".")[0]) < 18) return none(`it needs React 18 or newer, and this is ${React.version}`);
   try { JSDOM = need(file, "jsdom").JSDOM; } catch { try { JSDOM = createRequire(import.meta.url)("jsdom").JSDOM; } catch { return none("jsdom isn't installed. Run: npm install --save-dev jsdom"); } }
   // React decides once, when it loads, whether there is a page. So give it one.
-  const page = world(JSDOM);
+  let page: ReturnType<typeof world>;
+  try { page = world(JSDOM); } catch (e) { return none(process.versions.bun ? "this jsdom doesn't start under Bun. Run it with Node: npx antt check" : `jsdom doesn't start: ${(e as Error).message}`); }
   try { ReactDOM = need(file, "react-dom/client"); } finally { page.close(); }
   const act: (f: () => unknown) => Promise<void> = React.act ?? need(file, "react-dom/test-utils").act;
 

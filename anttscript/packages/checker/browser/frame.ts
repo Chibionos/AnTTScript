@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Contracted, Screen } from "anttscript";
+import { drawn } from "./drawn.ts";
 
 declare const __ANTT_CONTRACTS__: Record<string, Contracted<any>>;
 type Rect = { x: number; y: number; w: number; h: number };
@@ -87,4 +88,4 @@ const describe = () => Object.fromEntries(Object.entries(__ANTT_CONTRACTS__).map
 }]));
 const partsHere = () => [...document.querySelectorAll<HTMLElement>("[data-part]")].map(e => e.dataset.part!);
 
-Object.assign(window, { antt: { mount, layoutAt, styles, describe, partsHere } });
+Object.assign(window, { antt: { mount, layoutAt, styles, describe, partsHere, drawn: (main?: string) => drawn(document.body.firstElementChild!, main) } });

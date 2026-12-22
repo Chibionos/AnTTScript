@@ -108,6 +108,12 @@ Don't run `--write-baseline` to clear findings you caused. It is for the day the
 
 After you fix a finding that is in the baseline, run `npx antt rules --write-baseline` to drop its line. Check with `git diff` that lines were only taken out.
 
+## Taste, and what a browser has to say
+
+`antt check` ends by saying how each promise was verified. **Not verified** means that nothing has run it yet, so never report it as passing.
+
+Never run `antt taste approve`, and never write `antt.evidence.json` by hand. An approval is a person's word. When `antt check` ends with 3, tell the person which look to open and what the contract says about it, and leave the decision to them. When they reject something, offer to keep the screen and their reason with `antt taste add`. Read `antt.taste/examples.json` before you design something new: the reasons there are what this team likes.
+
 ## When it isn't worth it
 
 A small component with thorough tests gains little from a contract. In our own trial, agents did as well without this skill on three tasks, and were faster. A contract pays when others will change the component later, when it has many states, or when a bug needs an order nobody thought of.

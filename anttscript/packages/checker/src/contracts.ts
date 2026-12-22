@@ -4,6 +4,8 @@ import { basename, join, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import type { Frame, Page, Route } from "playwright";
 import ts from "ts-ast";
+import { defaultMeasures, measure } from "./measure.ts";
+import type { Drawn, Measured, Measures } from "./measure.ts";
 import { browserFile, cssPath, fontFile, here, packagesNearby } from "./paths.ts";
 import { comparePictures } from "./pictures.ts";
 import { lineOf, parse } from "./source.ts";
@@ -12,7 +14,8 @@ export type Range = [number, number];
 export interface LayoutResult { promise: string; line: number; look: string; theme: string; ok: boolean; ranges: Range[]; widths: number; sizes: Record<string, number>; why?: string }
 export interface StyleResult { part: string; line: number; ok: boolean; look: string; theme: string; why?: string }
 export interface Shot { look: string; theme: string; width: number; line: number; png: Buffer }
-export interface ContractResult { file: string; layout: LayoutResult[]; styles: StyleResult[]; shots: Shot[]; problems: string[] }
+export interface MeasuredResult extends Measured { look: string; theme: string }
+export interface ContractResult { file: string; layout: LayoutResult[]; styles: StyleResult[]; shots: Shot[]; problems: string[]; measured?: MeasuredResult[]; /** The browser that ran it. */ browser?: string }
 
 export function findContracts(dir: string): string[] {
   const out: string[] = [];
@@ -26,12 +29,12 @@ export function findContracts(dir: string): string[] {
 }
 
 /** Where each look, style and layout rule is written, so results can sit beside the code. */
-export function contractLines(file: string): Record<"looks" | "styles" | "layout" | "browser", Record<string, number>> {
-  const sf = parse(file, readFileSync(file, "utf8")), out = { looks: {}, styles: {}, layout: {}, browser: {} } as Record<string, Record<string, number>>;
+export function contractLines(file: string): Record<"looks" | "styles" | "layout" | "browser" | "taste", Record<string, number>> {
+  const sf = parse(file, readFileSync(file, "utf8")), out = { looks: {}, styles: {}, layout: {}, browser: {}, taste: {} } as Record<string, Record<string, number>>;
   const visit = (n: ts.Node): void => {
     if (ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.initializer)) {
       if (n.name.getText(sf) === "browser") out.browser!.at ??= lineOf(sf, n);
-      const name = n.name.getText(sf), list = name === "promises" ? "layout" : name === "looks" || name === "styles" ? name : null;
+      const name = n.name.getText(sf), list = name === "promises" ? "layout" : name === "looks" || name === "styles" || name === "taste" ? name : null;
       if (list) for (const p of n.initializer.properties) if (p.name) out[list]![ts.isStringLiteral(p.name) ? p.name.text : p.name.getText(sf)] = lineOf(sf, p);
     }
     ts.forEachChild(n, visit);
@@ -61,7 +64,7 @@ export function defaultCss(): string {
     `html,body{margin:0}body{font-family:"AnTT Inter",sans-serif}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}`;
 }
 
-export interface CheckOptions { root?: string; css?: string; shots?: boolean; layout?: boolean; only?: { look?: string } }
+export interface CheckOptions { root?: string; css?: string; shots?: boolean; layout?: boolean; measures?: Measures | false; only?: { look?: string } }
 
 /** Draws one look in one theme, with the pointer and the focus where the look wants them. */
 async function draw(page: Page, inner: Page | Frame, file: string, look: string, theme: string, l: { hover?: string; focus?: string }): Promise<void> {
@@ -135,7 +138,7 @@ export async function checkContracts(files: string[], options: CheckOptions = {}
     const results: ContractResult[] = [];
     for (const path of files) {
       const file = relative(root, path), d = about[file], lines = contractLines(path), looks = Object.entries<any>(d.looks).filter(([n]) => !options.only?.look || n === options.only.look);
-      const out: ContractResult = { file, layout: [], styles: [], shots: [], problems: [] };
+      const out: ContractResult = { file, layout: [], styles: [], shots: [], problems: [], measured: [], browser: `Chromium ${browser.version()}` };
       results.push(out);
       if (!looks.length) { out.problems.push("it has no looks, so there is nothing to draw or measure"); continue; }
       const named = new Set<string>();
@@ -147,6 +150,10 @@ export async function checkContracts(files: string[], options: CheckOptions = {}
           // A part may be missing from one state. It must appear in some state, which is checked below.
           if (s.actual === null) continue;
           out.styles.push({ part: s.part, line: lines.styles[s.part] ?? 1, look, theme, ok: s.actual === s.expected, ...(s.actual === s.expected ? {} : { why: `${s.rule} is ${s.actual}, and the ${s.token} token is ${s.expected}` }) });
+        }
+        if (options.measures !== false) {
+          const m = options.measures ?? defaultMeasures, all = (await flat.evaluate(s => (window as any).antt.drawn(s), m.mainAction || undefined)) as Drawn[];
+          out.measured!.push(...measure(all, m).map(r => ({ ...r, look, theme })));
         }
         if (options.shots !== false) out.shots.push({ look, theme, width: l.width, line: lines.looks[look] ?? 1, png: await flat.screenshot({ fullPage: true, animations: "disabled", caret: "hide" }) });
       }

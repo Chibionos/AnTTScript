@@ -3,6 +3,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { wrongMeasures } from "./measure.ts";
+import type { Measures } from "./measure.ts";
 import { rules } from "./rules.ts";
 import type { Finding, RulesReport } from "./rules.ts";
 
@@ -13,6 +15,10 @@ export interface Config {
   off: Record<string, string>;
   /** Whether a server draws the first page. Left out, it's worked out from the code. */
   server?: boolean;
+  /** What to measure on every screen that a contract draws. */
+  measures?: Measures;
+  /** A model that compares new screens with the examples in `antt.taste`. */
+  judge?: { file: string; missed: number; falseAlarms: number; sendsTo?: string };
 }
 export const configName = "antt.config.json", baselineName = "antt.baseline.json";
 export class ConfigError extends Error { override name = "ConfigError"; }
@@ -23,14 +29,23 @@ export function above(dir: string, name: string): string | null {
 }
 const parse = (file: string): any => { try { return JSON.parse(readFileSync(file, "utf8")); } catch (e) { throw new ConfigError(`${file} isn't valid JSON: ${(e as Error).message}`); } };
 
+/** Says what is wrong with the judge's settings, or null. */
+export function wrongJudge(j: any): string | null {
+  if (typeof j !== "object" || j === null || typeof j.file !== "string") return "judge needs a file";
+  for (const k of ["missed", "falseAlarms"]) if (typeof j[k] !== "number" || !(j[k] >= 0 && j[k] <= 1)) return `judge.${k} has to be from 0 to 1. It is yours to choose, so there is no default`;
+  return j.sendsTo === undefined || typeof j.sendsTo === "string" ? null : "judge.sendsTo has to be text";
+}
+
 export function readConfig(dir: string): { config: Config; root: string } {
   const at = above(dir, configName), config: Config = { exclude: [], off: {} };
   if (!at) return { config, root: above(dir, "package.json") ?? resolve(dir) };
   const file = join(at, configName), raw = parse(file), wrong = (why: string) => { throw new ConfigError(`${file}: ${why}`); };
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) wrong("it has to hold an object");
-  for (const k of Object.keys(raw)) if (!["$schema", "exclude", "off", "server"].includes(k)) wrong(`it doesn't know "${k}". It knows exclude, off and server`);
+  for (const k of Object.keys(raw)) if (!["$schema", "exclude", "off", "server", "measures", "judge"].includes(k)) wrong(`it doesn't know "${k}". It knows exclude, off, server, measures and judge`);
   if (raw.exclude !== undefined && !(Array.isArray(raw.exclude) && raw.exclude.every((x: unknown) => typeof x === "string"))) wrong("exclude has to be a list of paths");
   if (raw.server !== undefined && typeof raw.server !== "boolean") wrong("server has to be true or false");
+  const odd = (raw.measures !== undefined && wrongMeasures(raw.measures)) || (raw.judge !== undefined && wrongJudge(raw.judge));
+  if (odd) wrong(odd);
   for (const [k, v] of Object.entries(raw.off ?? {})) {
     if (!rules.some(r => r.id === k)) wrong(`there is no rule "${k}". The rules are ${rules.map(r => r.id).join(", ")}`);
     if (typeof v !== "string" || !v.trim()) wrong(`say why "${k}" is off, as text`);

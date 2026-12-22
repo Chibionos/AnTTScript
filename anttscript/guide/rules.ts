@@ -11,7 +11,7 @@ export const wrong: string[] = [];
 /** Where a popular ESLint plugin has the same rule, or most of it. */
 const also: Record<string, string> = {
   "button-has-type": "eslint-plugin-react, `button-has-type`", "role-has-state": "eslint-plugin-jsx-a11y, `role-has-required-aria-props`", "zero-is-shown": "eslint-plugin-react, `jsx-no-leaked-render`",
-  "effect-cleans-up": "@eslint-react, `web-api/no-leaked-*`", "input-not-changed": "eslint-plugin-react-hooks 6, `immutability`", "first-render-matches": "eslint-plugin-react-hooks 6, `purity`, for the clock and random numbers",
+  "effect-cleans-up": "@eslint-react, `web-api/no-leaked-*`", "input-not-changed": "eslint-plugin-react-hooks 6 and newer, `immutability`", "first-render-matches": "eslint-plugin-react-hooks 6, `purity`, for the clock and random numbers",
 };
 const said = new Map<string, string>(), body = (f: string) => readFileSync(f, "utf8").trim();
 for (const r of rules) {

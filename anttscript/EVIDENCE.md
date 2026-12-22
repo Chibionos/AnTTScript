@@ -93,7 +93,7 @@ Three tasks on small components: a tag input, a search box and a table. Each was
 | Minutes, for each task | 22, 16 and 9 | 3, 2 and 2 |
 | Left behind | Contracts and tests | Tests |
 
-Both sides did everything right, so these tasks were too easy to tell them apart. What the skill cost is clear, and what it gives isn't shown. All three agents said that the checker found real bugs in the code they started from, and none in their own. They also reported 11 gaps in the checker and the skill, and most of those are fixed now.
+Both sides did everything right, so these tasks were too easy to tell them apart. What the skill cost is clear, and what it gives isn't shown. All three agents said that the checker found real bugs in the code they started from, and none in their own. They also reported gaps in the checker and the skill, and most of those are fixed now.
 
 ## What this doesn't show
 

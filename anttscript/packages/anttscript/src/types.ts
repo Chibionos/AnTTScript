@@ -124,5 +124,7 @@ export interface Contract<P> {
     /** Default 1, 1.25, 1.5 and 2. */
     zooms?: readonly number[];
   };
+  /** What only a person can say about how it looks. Their word stands until the component, its fonts or its tokens change. */
+  taste?: { readonly [name: string]: string };
 }
 export interface Contracted<P> { readonly view: (props: P) => unknown; readonly contract: Contract<P> }

@@ -35,6 +35,7 @@ test("a broken promise and a rule finding stop the build, at their lines", () =>
   });
   assert.ok(!existsSync(join(dir, "dist")));
 }));
+process.env.NODE_ENV = "production";
 test("a good project builds, and its promises are not in the result", () => given(files("n / 2", "l.length > 0"), async dir => {
   await vite(dir);
   const out = built(dir);

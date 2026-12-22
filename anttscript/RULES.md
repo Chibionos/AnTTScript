@@ -40,7 +40,7 @@ To turn a rule off, say why in `antt.config.json`:
 | [effect-cleans-up](#effect-cleans-up) | The page gets slower each time a panel is opened. | @eslint-react, `web-api/no-leaked-*` |
 | [effect-can-run-again](#effect-can-run-again) | An animation plays again when a tab is shown again. |  |
 | [late-reply](#late-reply) | The answer to an old search replaces the new one. |  |
-| [input-not-changed](#input-not-changed) | Sorting one table reorders another. | eslint-plugin-react-hooks 6, `immutability` |
+| [input-not-changed](#input-not-changed) | Sorting one table reorders another. | eslint-plugin-react-hooks 6 and newer, `immutability` |
 | [zero-is-shown](#zero-is-shown) | An empty list shows a lone 0. | eslint-plugin-react, `jsx-no-leaked-render` |
 | [zero-is-a-value](#zero-is-a-value) | Setting a delay or a gap to 0 gives the default instead. |  |
 | [css-variable-exists](#css-variable-exists) | Dark mode shows light text on a light button. |  |

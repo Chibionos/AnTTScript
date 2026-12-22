@@ -1,6 +1,6 @@
 // A component is used in every short order of acts. Each built-in rule finds
 // its bug, and a component without the bug passes.
-import { test } from "node:test";
+import { test as anywhere } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -8,6 +8,8 @@ import { join, resolve } from "node:path";
 import { checkLife, lifeRules } from "../src/index.ts";
 import type { LifeRule } from "anttscript";
 
+/** jsdom doesn't start inside Bun, so there only the last test runs: that this is said, and isn't a pass. */
+const inBun = !!process.versions.bun, test = (inBun ? () => {} : anywhere) as typeof anywhere;
 const fixtures = join(import.meta.dirname, "fixtures"), examples = resolve(import.meta.dirname, "../../../examples/life");
 async function given(view: string, life: string) {
   mkdirSync(fixtures, { recursive: true });
@@ -99,3 +101,8 @@ test("the example combobox passes, and its broken twin keeps an old highlight", 
 });
 test("LIFE.md is what the example gives", () => { execFileSync(process.execPath, [resolve(import.meta.dirname, "../../../guide/life.ts"), "--check"]); });
 test("the page's globals are gone afterwards", () => { assert.equal(typeof (globalThis as any).document, "undefined"); assert.ok(setTimeout.toString().includes("native") || setTimeout.name === "setTimeout"); });
+
+if (inBun) anywhere("in Bun, a component isn't checked, and that is said", async () => {
+  const [r] = await checkLife(join(examples, "src/Combobox.contract.ts"));
+  assert.equal(r!.status, "not checked"); assert.match(r!.why!, /doesn't start under Bun/);
+});

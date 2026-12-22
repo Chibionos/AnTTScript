@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "about": "Screens that were approved or rejected, and why. by: null marks a made-up example.",
+  "examples": [
+    {
+      "id": "calm-21797156",
+      "about": "calm",
+      "verdict": "approved",
+      "reason": "One color, and it is on the thing most people want",
+      "by": null,
+      "at": "2026-12-22",
+      "screen": "calm-21797156.html",
+      "hash": "21797156b943216586fed1797db882e565dd8dd59eaa4ee606613864bd8ad335"
+    },
+    {
+      "id": "calm-28f1feb1",
+      "about": "calm",
+      "verdict": "approved",
+      "reason": "It says what will happen in plain words, and one red line is enough",
+      "by": null,
+      "at": "2026-12-22",
+      "screen": "calm-28f1feb1.html",
+      "hash": "28f1feb16ef8cf90e87228feb648ec827fbf26db6fb7ede956be46f996c5cc62"
+    },
+    {
+      "id": "calm-00a256af",
+      "about": "calm",
+      "verdict": "rejected",
+      "reason": "Both buttons ask for the same attention, so neither gets it",
+      "by": null,
+      "at": "2026-12-22",
+      "screen": "calm-00a256af.html",
+      "hash": "00a256af7faa0e1ad22f23db543e1a95feaa133fb211c53d4094f50ed48659c4",
+      "rule": "mainAction"
+    },
+    {
+      "id": "calm-409f155f",
+      "about": "calm",
+      "verdict": "rejected",
+      "reason": "Red all over and an exclamation mark say panic, and the words would do",
+      "by": null,
+      "at": "2026-12-22",
+      "screen": "calm-409f155f.html",
+      "hash": "409f155f6b2e960fbc547202a011fd6cc6e1a82a74c2daf1ada19002d775d252"
+    }
+  ]
+}

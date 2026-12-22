@@ -58,7 +58,7 @@ When one doesn't fit a component, say why: `except: { focus: "the page moves on 
 
 ## Limits
 
-- Three acts deep, and 400 runs from each start. When there are more orders, the report says it was a sample.
+- Three acts deep. Every order of one and two acts is always tried. Orders of three stop at 1,000 runs from each start, and the report then says how far it got.
 - Time only passes when an act says `p.wait(ms)`. Network calls need a stand-in, given through props.
 - An act whose part isn't on the page is skipped.
 

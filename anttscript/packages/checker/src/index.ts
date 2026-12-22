@@ -14,4 +14,7 @@ export * from "./life.ts";
 export * from "./quick.ts";
 export * from "./project.ts";
 export * from "./init.ts";
+export * from "./measure.ts";
+export * from "./evidence.ts";
+export * from "./taste.ts";
 export { sources } from "./cli.ts";

@@ -137,6 +137,8 @@ Ask for any change to a checkout, fair or not. A new screen appears only if it k
 
 ## Adding it to a project
 
+**[Is it ready for production?](PRODUCTION.md) Not yet.** That page lists what is met, what isn't, and what has never been run.
+
 Nothing is on npm yet, so for now this takes a copy of this repo. `npm run pack` writes the packages to `.antt/packages`. In your project:
 
 ```sh
@@ -162,7 +164,7 @@ import { antt } from "anttscript-checker/vite";
 export default defineConfig({ plugins: [react(), antt()] });
 ```
 
-It runs the rules and the promises about functions and data beside the build, and takes the promises out of the result: a file with promises builds to the same bytes as one without. Components, layout, pictures and proofs take longer, so they stay with `antt check` in CI.
+It runs the rules and the promises about functions and data beside the build, and takes the promises out of the result: a file with promises builds to the same bytes as one without. A build with `NODE_ENV` set to something other than production keeps `requires`, which then throws when a caller breaks it. Components, layout, pictures and proofs take longer, so they stay with `antt check` in CI.
 
 ESLint shows the same at its line, in any editor that runs it:
 
@@ -210,6 +212,7 @@ About a component, in one file beside it, such as [`Checkout.contract.ts`](examp
 | `policy` | Who may see a field | Marks the field and looks for it in the output |
 | `contract` with `life` | What a component keeps in any order of use | In jsdom, every order of up to three acts. [More](LIFE.md) |
 | `contract` with the rest | Pictures, tokens, layout, touch and centering | A real browser, at every width in the range |
+| `measures` and `taste` | Contrast, spacing steps, one main action and more, and what only a person can say | A real browser, then a person. [More](TASTE.md) |
 
 ```sh
 npx antt check examples/shop/src               # every promise in a folder
@@ -220,7 +223,9 @@ npx antt look examples/shop/src ready          # one look as a PNG, for an AI to
 npx antt strip file.ts                         # the file with its promises removed
 ```
 
-`antt check` ends with 0 when all was kept, 1 when something broke, 2 when something couldn't be checked, and 3 when a changed picture waits for a person.
+`antt check` ends with 0 when all was kept, 1 when something broke, 2 when something couldn't be checked, and 3 when a changed picture or a question of taste waits for a person. It lists what wasn't kept, and `--verbose` lists the rest.
+
+**Each promise says what stands behind it:** proved, checked on cases, read in the code, run in a browser, judged by a model or approved by a person. One that needs a browser isn't verified until a browser has run it, and lapses when the component, its fonts, its tokens or the browser change. [How that works, and how taste fits in](TASTE.md)
 
 ## Proving
 
@@ -284,11 +289,12 @@ Trusted: the browser, the checker, the layout rules, the letter widths read from
 | `packages/extension` | The Chrome extension for pull requests |
 | `apps/checkout-demo` | The demo |
 | `examples/rules`, `examples/life` | Each built-in rule, and a component over time, each with a broken twin |
+| `examples/taste` | Measured limits, a question of taste, and made-up screens that were approved or rejected |
 | `examples/constructs` | One small file for each construct, with its bug in `broken/` |
 | `examples/real-bugs`, `examples/fresh-bugs` | 40 real bug fixes each, and small copies of the ones it catches |
 | `examples/shop` | A small shop, with the same bugs people ship in `broken/` |
 
-The first three are ready to be npm packages, and **none has been published**. `npm run test:packages` packs them, installs them into an empty project with npm and with Bun, and uses them there. The tests of the library, checker, screen and prover packages also pass under Bun 1.4.5: `npm run test:bun`. It starts Bun once for each test file, as Node does.
+The first three are ready to be npm packages, and **none has been published**. `npm run test:packages` packs them, installs them into an empty project with npm and with Bun, and uses them there. The tests of the library, checker, screen and prover packages also pass under Bun 1.4.5: `npm run test:bun`. The exception is a component over time, which needs jsdom, and so Node. It starts Bun once for each test file, as Node does.
 
 ## Tests
 

@@ -4,7 +4,12 @@ import { dirname, join, relative, resolve } from "node:path";
 import { checkBehavior, place, program, show } from "./behavior.ts";
 import type { Assumption, Outcome } from "./behavior.ts";
 import { checkContracts, findContracts, hasBrowser } from "./contracts.ts";
+import { contractLines } from "./contracts.ts";
 import type { ContractResult } from "./contracts.ts";
+import { browserHere, evidenceName, fingerprint, fromRecord, readRecords, record, sumUp, writeRecords } from "./evidence.ts";
+import type { Evidence, Records, Rests } from "./evidence.ts";
+import { wanted } from "./measure.ts";
+import { addExample, heldOut, readExamples, sayScore, scoreJudge, notEvaluated, tasteEvidence, tasteFolder } from "./taste.ts";
 import { checkLife, contractParts, lifeOutcomes } from "./life.ts";
 import { quickCheck } from "./quick.ts";
 import { plural } from "./source.ts";
@@ -25,6 +30,7 @@ antt check [folder]              check every promise and every built-in rule
   --no-browser                   only check functions and data
   --no-rules                     only check what is promised
   --verbose                      list the promises that were kept too
+  --record                       keep what the browser said in ${evidenceName}
 antt quick [folder]              only what is fast enough for every build and save
 antt rules [folder]              only the built-in rules, which need no promises
   --all                          also show what the baseline lists
@@ -33,6 +39,12 @@ antt rules [folder]              only the built-in rules, which need no promises
   --json                         for other tools
   --write-baseline               list today's findings, so only new ones fail
   --list                         every rule, and where it comes from
+antt taste approve|reject <contract> <promise> --by <name> [--reason <why>]
+                                 say what only a person can say about a contract's looks
+antt taste add <screen> --about <taste> --verdict approved|rejected --reason <why> --by <name>
+                                 keep a .png or .html as an example in ${tasteFolder}
+antt taste list                  the examples, and which are kept from the judge
+antt taste score                 try the judge on choices it hasn't seen
 antt look <folder> <look>        draw one look to a PNG, so an AI can see it
 antt strip <file> [--drop-requires]  print the file with its promises removed`;
 
@@ -49,6 +61,71 @@ function repoRoot(dir: string): string {
   try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: statSync(dir).isFile() ? dirname(dir) : dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return process.cwd(); }
 }
 
+const today = () => new Date().toISOString().slice(0, 10);
+async function taste([what, target, promise]: string[], flags: Map<string, string | true>, say: (s: string) => void): Promise<number> {
+  const by = flags.get("--by"), reason = flags.get("--reason"), usage = (why: string) => { say(why); return 2; };
+  if (what === "approve" || what === "reject") {
+    if (!target || !promise) return usage("say which contract, and which of its taste promises");
+    if (typeof by !== "string") return usage("--by has to name the person who looked. An AI's own word doesn't count");
+    if (what === "reject" && typeof reason !== "string") return usage("a rejection needs a --reason, so that the next try can be better");
+    const file = resolve(target), lines = contractLines(file).taste, { config, root } = readConfig(dirname(file));
+    if (!(promise in lines)) return usage(`${target} has no taste promise "${promise}". It has ${Object.keys(lines).join(", ") || "none"}`);
+    const records = readRecords(root), key = relative(root, file);
+    records[key] = { ...records[key], people: { ...records[key]?.people, [promise]: { verdict: what === "approve" ? "approved" : "rejected", by, at: today(), ...(typeof reason === "string" ? { reason } : {}), on: await fingerprint(file, root, config.measures ?? null) } } };
+    writeRecords(root, records);
+    say(`${by} ${what === "approve" ? "approved" : "rejected"} "${promise}" for ${key}. It stands until the component, its fonts or its tokens change`);
+    return 0;
+  }
+  const { config, root } = readConfig(process.cwd());
+  if (what === "add") {
+    const about = flags.get("--about"), verdict = flags.get("--verdict");
+    if (!target || typeof about !== "string" || typeof reason !== "string" || typeof by !== "string" || (verdict !== "approved" && verdict !== "rejected")) return usage("an example needs a screen, --about, --verdict approved or rejected, --reason and --by");
+    const e = addExample(root, resolve(target), { about, verdict, reason, by, at: today() });
+    say(`${tasteFolder}/${e.screen} is kept as ${e.verdict} for "${e.about}"${heldOut(e) ? ", and the judge won't see it, so that it can be scored on it" : ""}`);
+    return 0;
+  }
+  if (what === "list") {
+    const all = readExamples(root);
+    for (const e of all) say(`${e.verdict === "approved" ? "✓" : "✗"} ${e.about}: ${e.reason}  ${e.screen}, ${e.by === null ? "made up, nobody's taste" : `${e.by}, ${e.at}`}${heldOut(e) ? ", held out" : ""}${e.rule ? `, now the rule ${e.rule}` : ""}`);
+    say(`${all.length ? "\n" : ""}${plural(all.length, "example")}, ${all.filter(e => e.by !== null).length} decided by a person`);
+    return 0;
+  }
+  if (what === "score") {
+    if (!config.judge) return usage("there is no judge in antt.config.json, so there is nothing to score");
+    const { score, wrong } = await scoreJudge(root, config.judge, today()), not = notEvaluated(score, score.id, readExamples(root), config.judge);
+    for (const w of wrong) say(`${w.example.verdict === "rejected" ? "missed" : "doubted"}  ${w.example.screen}  ${w.example.by}: ${w.example.reason}. The judge: ${w.answer.why}`);
+    say(`${sayScore(score)}\n${not ? `Its word doesn't count, since ${not}` : "Its word counts until it or the examples change"}`);
+    return not ? 2 : 0;
+  }
+  return usage(help);
+}
+
+/** What a browser said before, and what people say, for each contract as it is now. */
+async function standingNow(o: { contracts: string[]; drew: ContractResult[]; browser: boolean; base: string | null; inCi: boolean; dir: string; own: ReturnType<typeof readConfig>; keep: boolean; git: (...a: string[]) => string }): Promise<{ recorded: Evidence[]; taste: Evidence[] }> {
+  const { root, config } = o.own, records = readRecords(root), recorded: Evidence[] = [], taste: Evidence[] = [], here = browserHere();
+  // In a pull request, a word that comes with the change can't approve the change.
+  const before: Records | null = o.base ? (() => { try { return JSON.parse(o.git("show", `${o.base}:./${relative(o.dir, join(root, evidenceName))}`)).contracts; } catch { return {}; } })() : null;
+  const settled = !o.base || !o.git("diff", "--name-only", o.base, "--", join(root, tasteFolder), join(root, configName), ...(config.judge ? [resolve(root, config.judge.file)] : []));
+  for (const file of o.contracts) {
+    const key = relative(root, file), lines = contractLines(file), promises = Object.entries(lines.taste).map(([promise, line]) => ({ promise, line, says: promise }));
+    const drawn = o.drew.find(d => resolve(o.dir, d.file) === file), rec = records[key];
+    let now: Rests;
+    try { now = await fingerprint(file, root, config.measures ?? null); } catch (e) { recorded.push({ file, line: 1, promise: "every promise that needs a browser", how: null, state: "not verified", say: `it can't be built: ${String((e as Error).message).split("\n")[0]}` }); continue; }
+    if (o.browser) { if (o.keep && drawn?.browser) record(records, drawn, key, now, drawn.browser, today()); }
+    else {
+      const names = [...Object.entries(lines.layout), ...Object.entries(lines.styles).map(([p, l]) => [`${p} tokens`, l] as const), ...(Object.keys(lines.looks).length ? wanted(config.measures ?? {}).map(m => [`measured ${m.id}`, Object.values(lines.looks)[0]!] as const) : []), ...(lines.browser.at ? [["what only a browser can show", lines.browser.at] as const] : [])];
+      const ran = rec?.browser, all = ran && names.length ? [...ran.kept, ...ran.broken, ...ran.unsure].map(p => ({ promise: p, line: names.find(([n]) => n === p)?.[1] ?? lines.browser.at ?? 1 })) : names.map(([promise, line]) => ({ promise, line }));
+      const still = ran && fromRecord(file, all, ran, now, here);
+      recorded.push(...(still?.every(e => e.state !== "not verified" || ran!.unsure.includes(e.promise)) ? still : fromRecord(file, names.map(([promise, line]) => ({ promise, line })), ran, now, here)));
+    }
+    if (!promises.length) continue;
+    const people = before === null ? rec?.people : Object.fromEntries(Object.entries(rec?.people ?? {}).filter(([p, w]) => w.verdict === "rejected" || JSON.stringify(before[key]?.people?.[p]) === JSON.stringify(w)));
+    taste.push(...(await tasteEvidence({ file, promises, people, now, root, ...(drawn ? { shots: drawn.shots } : {}), ...(config.judge && settled ? { judge: config.judge } : {}) })));
+  }
+  if (o.browser && o.keep) writeRecords(root, records);
+  return { recorded, taste };
+}
+
 /** Runs one command. A mistake in how it was called, or in the project's own settings, is said in one line and ends with 2. */
 export async function main(argv: string[], say: (s: string) => void = console.log): Promise<number> {
   try { return await run(argv, say); } catch (e) {
@@ -61,8 +138,8 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (!a.startsWith("--")) words.push(a);
-    else if (["--base", "--out", "--since", "--only"].includes(a)) { const v = argv[++i]; if (!v) { say(`${a} needs a value`); return 2; } flags.set(a, v); }
-    else if (["--no-browser", "--no-rules", "--drop-requires", "--dry-run", "--no-skill", "--all", "--json", "--write-baseline", "--list", "--verbose"].includes(a)) flags.set(a, true);
+    else if (["--base", "--out", "--since", "--only", "--by", "--reason", "--about", "--verdict"].includes(a)) { const v = argv[++i]; if (!v) { say(`${a} needs a value`); return 2; } flags.set(a, v); }
+    else if (["--no-browser", "--no-rules", "--drop-requires", "--dry-run", "--no-skill", "--all", "--json", "--write-baseline", "--list", "--verbose", "--record"].includes(a)) flags.set(a, true);
     else if (a === "--help" || a === "-h") { say(help); return 0; }
     else { say(`unknown option ${a}\n${help}`); return 2; }
   }
@@ -97,6 +174,7 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
     if (!r.files) say("No files were read, so this isn't a pass. Git may ignore them, or antt.config.json may exclude them");
     return broken.length ? 1 : r.marks.length || !r.files ? 2 : 0;
   }
+  if (command === "taste") return taste(words.slice(1), flags, say);
   if (command === "strip") { say(strip(target, readFileSync(target, "utf8"), { dropRequires: flags.has("--drop-requires") })); return 0; }
   if (command === "look") {
     if (!extra) { say(help); return 2; }
@@ -129,11 +207,13 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
   // Deleting the last contract still takes away pictures that a person has to agree to lose.
   const gone = base ? git("ls-tree", "-r", "--name-only", base).split("\n").filter(f => /\.contract\.tsx?$/.test(f) && !written.includes(resolve(dir, f))).length : 0, drawn = contracts.length + gone;
   const browser = !drawn || (wantsBrowser && (await hasBrowser()));
-  let files: AnttReport["contracts"] = [];
+  let files: AnttReport["contracts"] = [], drew: ContractResult[] = [];
+  const own = readConfig(statSync(dir).isFile() ? dirname(dir) : dir);
   if (drawn && browser) {
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
-    const now = await checkContracts(contracts, { root: dir });
+    const now = await checkContracts(contracts, { root: dir, ...(own.config.measures ? { measures: own.config.measures } : {}) });
+    drew = now;
     let before: ContractResult[] = [], again: ContractResult[] = [];
     if (base) {
       const top = git("rev-parse", "--show-toplevel");
@@ -145,15 +225,17 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
       try {
         if (existsSync(join(copy, relative(top, packages))) && !existsSync(borrowed)) symlinkSync(join(packages, "node_modules"), borrowed);
         const old = existsSync(there) ? findContracts(there) : [];
-        before = await checkContracts(old, { root: there, layout: false });
-        again = await checkContracts(old, { root: there, layout: false });
+        before = await checkContracts(old, { root: there, layout: false, measures: false });
+        again = await checkContracts(old, { root: there, layout: false, measures: false });
       } finally { rmSync(borrowed, { force: true }); git("worktree", "remove", "--force", copy); }
     }
     files = compareAll(now, before, again, (name, png) => writeFileSync(join(out, name), png));
   }
   // GitHub names files from the top of the repo, so the report does too.
   const root = repoRoot(dir), rel = <T extends { file: string }>(o: T): T => ({ ...o, file: relative(root, o.file) });
-  const report = finish({ base, head, browser, contracts: files.map(f => ({ ...f, file: relative(root, resolve(dir, f.file)) })), behavior: behavior.map(rel), problems: problems.map(rel), assumed: assumed.map(rel) });
+  const { recorded, taste: tasted } = await standingNow({ contracts, drew, browser, base, inCi: !!process.env.CI, dir, own, keep: flags.has("--record"), git });
+  const ranIn = drew.find(d => d.browser)?.browser, checkedNow = browser || (!base && !process.env.CI && wantsBrowser && contracts.length > 0 && !gone);
+  const report = finish({ base, head, browser, ...(ranIn ? { ranIn } : {}), ...(!browser && checkedNow ? { recorded: recorded.map(rel) } : {}), taste: tasted.map(rel), contracts: files.map(f => ({ ...f, file: relative(root, resolve(dir, f.file)) })), behavior: behavior.map(rel), problems: problems.map(rel), assumed: assumed.map(rel) });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
   writeFileSync(join(out, "index.html"), html(report));
@@ -178,8 +260,11 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
     for (const s of c.styles) say(`${s.ok ? "✓" : "✗"} ${c.file}:${s.line}  ${s.part} tokens ${s.say}`);
     for (const l of c.looks.filter(l => l.status !== "same" && base)) say(`? ${c.file}:${l.line}  ${l.look} (${l.theme}) is ${l.status}${l.changedPixels ? `, ${l.changedPixels.toLocaleString("en-US")} pixels` : ""}`);
   }
-  if (drawn && !browser) say(`– ${drawn} ${drawn === 1 ? "contract" : "contracts"} not checked: ${wantsBrowser ? "Chromium isn't installed. Run: npx playwright install chromium" : "--no-browser was set"}`);
+  for (const c of report.contracts) for (const m of c.measured ?? []) say(`${m.ok === null ? "–" : m.ok ? "✓" : "✗"} ${c.file}:${m.line}  ${m.rule} ${m.say}`);
+  for (const e of [...(report.recorded ?? []), ...(report.taste ?? [])]) if (full || e.state !== "kept") say(`${e.state === "kept" ? "✓" : e.state === "broken" ? "✗" : e.state === "waits for a person" ? "?" : "–"} ${place({ ...e, file: resolve(root, e.file) })}  ${e.promise} ${e.state === "not verified" ? "isn't verified" : e.state === "kept" ? "holds" : e.state}: ${e.say}`);
+  if (drawn && !browser && (!report.recorded || report.recorded.some(e => e.state === "not verified"))) say(`– ${drawn} ${drawn === 1 ? "contract" : "contracts"} not checked: ${wantsBrowser ? "Chromium isn't installed. Run: npx playwright install chromium" : "--no-browser was set"}`);
+  if (report.evidence!.length) say(`\nHow each promise was verified: ${sumUp(report.evidence!).join(", ")}`);
   say(`\n${headline(report)}\n${relative(process.cwd(), join(out, "index.html"))}`);
   // 0: all kept. 1: something broke. 2: something wasn't checked. 3: waiting for a person.
-  return report.broken ? 1 : (!browser && wantsBrowser) || behavior.some(o => o.status === "not checked") ? 2 : report.needsApproval ? 3 : 0;
+  return report.broken ? 1 : (!browser && wantsBrowser && (!report.recorded || report.recorded.some(e => e.state === "not verified"))) || behavior.some(o => o.status === "not checked") || report.contracts.some(c => c.measured?.some(m => m.ok === null)) ? 2 : report.needsApproval ? 3 : 0;
 }
