@@ -2,8 +2,8 @@
 // parts between the left and right edges: at every width, for every order up
 // to a limit, and for item names of any length. Both sides use this file. The
 // host never takes the list of obligations from whoever sent the proof.
-import { buttonLabel, limits, money, phases, required, textWidth } from "@antt/screen";
-import type { Button, Node, Screen, Text } from "@antt/screen";
+import { buttonLabel, limits, money, phases, required, textWidth } from "anttscript-screen";
+import type { Button, Node, Screen, Text } from "anttscript-screen";
 
 /** A sum of variables times whole numbers, plus a constant. */
 export interface Lin { c: number; t: Record<string, number> }

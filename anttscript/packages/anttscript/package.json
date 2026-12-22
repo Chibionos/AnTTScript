@@ -3,13 +3,28 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "sideEffects": ["*.css"],
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
-    ".": { "development": "./src/dev.ts", "default": "./src/index.ts" },
+    ".": {
+      "development": "./src/dev.ts",
+      "default": "./src/index.ts"
+    },
     "./layout": "./src/layout.tsx",
     "./recorder": "./src/recorder.ts",
     "./antt.css": "./src/antt.css"
   },
-  "peerDependencies": { "react": ">=18" },
-  "scripts": { "test": "node --test \"test/*.test.ts\"" }
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "description": "Typed promises for UI: what a function or a screen must always do, as ordinary TypeScript calls.",
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
 }

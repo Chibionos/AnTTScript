@@ -1,9 +1,9 @@
 // Checks contracts in a real browser: exact styles, every width, and pictures.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, join, relative, resolve } from "node:path";
 import * as esbuild from "esbuild";
 import ts from "ts-ast";
+import { browserFile, cssPath, fontFile, here, packagesNearby } from "./paths.ts";
 import { lineOf, parse } from "./source.ts";
 
 export type Range = [number, number];
@@ -11,8 +11,6 @@ export interface LayoutResult { promise: string; line: number; look: string; ok:
 export interface StyleResult { part: string; line: number; ok: boolean; look: string; theme: string; why?: string }
 export interface Shot { look: string; theme: string; width: number; line: number; png: Buffer }
 export interface ContractResult { file: string; layout: LayoutResult[]; styles: StyleResult[]; shots: Shot[]; problems: string[] }
-
-const here = dirname(fileURLToPath(import.meta.url));
 
 export function findContracts(dir: string): string[] {
   const out: string[] = [];
@@ -42,22 +40,21 @@ export function contractLines(file: string): Record<"looks" | "styles" | "layout
 export async function bundleFrame(contracts: string[], root: string): Promise<string> {
   const entry = `${contracts.map((c, i) => `import c${i} from ${JSON.stringify(resolve(c))};`).join("\n")}
 globalThis.__ANTT_CONTRACTS__ = { ${contracts.map((c, i) => `${JSON.stringify(relative(root, c))}: c${i}`).join(", ")} };
-await import(${JSON.stringify(resolve(here, "../browser/frame.ts"))});`;
+await import(${JSON.stringify(browserFile("frame"))});`;
   const built = await esbuild.build({
     stdin: { contents: entry, resolveDir: here, loader: "ts" }, bundle: true, format: "esm", write: false, jsx: "automatic", logLevel: "silent",
     define: { "process.env.NODE_ENV": '"production"' }, conditions: ["browser"],
-    nodePaths: [resolve(here, "../../../node_modules")], loader: { ".css": "empty" },
+    nodePaths: packagesNearby(), loader: { ".css": "empty" },
   });
   return built.outputFiles[0]!.text;
 }
 async function bundleSweep(): Promise<string> {
-  return (await esbuild.build({ entryPoints: [resolve(here, "../browser/sweep.ts")], bundle: true, format: "iife", write: false, logLevel: "silent" })).outputFiles[0]!.text;
+  return (await esbuild.build({ entryPoints: [browserFile("sweep")], bundle: true, format: "iife", write: false, logLevel: "silent" })).outputFiles[0]!.text;
 }
 
 export function defaultCss(): string {
-  const at = resolve(here, "../../../node_modules/@fontsource/inter/files");
-  const font = (w: number) => `@font-face{font-family:"AnTT Inter";font-weight:${w};src:url(data:font/woff2;base64,${readFileSync(join(at, `inter-latin-${w}-normal.woff2`)).toString("base64")}) format("woff2")}`;
-  return font(400) + font(600) + readFileSync(resolve(here, "../../anttscript/src/antt.css"), "utf8") +
+  const font = (w: number) => `@font-face{font-family:"AnTT Inter";font-weight:${w};src:url(data:font/woff2;base64,${readFileSync(fontFile(w)).toString("base64")}) format("woff2")}`;
+  return font(400) + font(600) + readFileSync(cssPath, "utf8") +
     `html,body{margin:0}body{font-family:"AnTT Inter",sans-serif}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}`;
 }
 

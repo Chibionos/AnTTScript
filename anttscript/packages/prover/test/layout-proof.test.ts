@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { goodScreen, layout, oneRowScreen, parseScreen, phases } from "@antt/screen";
-import type { Node, Order, Screen } from "@antt/screen";
+import { goodScreen, layout, oneRowScreen, parseScreen, phases } from "anttscript-screen";
+import type { Node, Order, Screen } from "anttscript-screen";
 import { attacks, fine } from "../../screen/test/attacks.ts";
 import { acceptProof, certifies, decode, encode, findCertificate, lin, proveLayout, usualAssumptions } from "../src/index.ts";
 

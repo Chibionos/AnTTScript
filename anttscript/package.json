@@ -30,7 +30,7 @@
     "typescript": "^7.1.2"
   },
   "scripts": {
-    "demo": "npm start -w @antt/checkout-demo",
+    "demo": "npm start -w anttscript-checkout-demo",
     "check": "antt check examples/shop/src",
     "test": "npm run types && npm run test:fast",
     "test:fast": "node --test --test-force-exit \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
@@ -38,8 +38,11 @@
     "types": "tsc -p .",
     "metrics": "node packages/screen/scripts/build-metrics.mjs",
     "guide": "node guide/build.ts",
+    "pack": "node scripts/pack.mjs",
+    "test:bun": "bun test --timeout 60000 ./packages/anttscript/test ./packages/checker/test ./packages/screen/test ./packages/prover/test",
+    "test:packages": "node scripts/try-packages.mjs",
     "tokens": "node packages/anttscript/scripts/build-css.mjs",
     "picture": "node packages/screen/scripts/picture.mjs",
-    "extension": "npm run -s build -w @antt/extension"
+    "extension": "npm run -s build -w anttscript-extension"
   }
 }

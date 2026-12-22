@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { JSDOM } from "jsdom";
-import type { AnttReport } from "@antt/checker";
+import type { AnttReport } from "anttscript-checker";
 import { allowed } from "../src/background.ts";
 import { start } from "../src/content.ts";
 import { diffId, pullPage, reportUrl, rowFor } from "../src/github.ts";

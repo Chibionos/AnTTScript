@@ -1,6 +1,6 @@
 // Finds certificates with exact fractions. Nothing here is trusted: a wrong
 // answer is caught by certificate.ts.
-import type { Screen } from "@antt/screen";
+import type { Screen } from "anttscript-screen";
 import { certifies, encode } from "./certificate.ts";
 import type { Certificate } from "./certificate.ts";
 import { obligations, TooManyCases, usualAssumptions } from "./obligations.ts";

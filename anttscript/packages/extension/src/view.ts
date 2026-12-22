@@ -1,6 +1,6 @@
 // Draws report results. Every word in a report comes from code under review,
 // so it is only ever set as text.
-import type { AnttReport, FileReport, LookChange } from "@antt/checker";
+import type { AnttReport, FileReport, LookChange } from "anttscript-checker";
 
 export type LoadPicture = (name: string) => Promise<string | null>;
 const css = `:host{all:initial}*{box-sizing:border-box}

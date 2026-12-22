@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { check, goodScreen, parseScreen, promises, sampleOrder as order, standard } from "@antt/screen";
-import type { Screen } from "@antt/screen";
+import { check, goodScreen, parseScreen, promises, sampleOrder as order, standard } from "anttscript-screen";
+import type { Screen } from "anttscript-screen";
 import { attacks } from "../../../packages/screen/test/attacks.ts";
 import { builtIn, draft, NotUnderstood, repair } from "../src/builder.ts";
 import { MAX_TRIES, passed, rebuild } from "../src/loop.ts";

@@ -5,7 +5,7 @@
 // obligations.ts and the layout rules it mirrors.
 import { obligations, usualAssumptions } from "./obligations.ts";
 import type { Assumptions, Obligation } from "./obligations.ts";
-import type { Screen } from "@antt/screen";
+import type { Screen } from "anttscript-screen";
 
 export type Certificate = [fact: number, times: bigint][];
 

@@ -202,20 +202,27 @@ Not covered: misleading text that avoids the banned words, whether a screen feel
 
 Trusted: the browser, the checker, the layout rules, the letter widths read from the font files, and the promises themselves.
 
-## What's here
+## Packages
 
 | Folder | What it is |
 | --- | --- |
-| `packages/anttscript` | The typed promises, and five layout parts for React |
-| `packages/screen` | Generated screens: the format, the layout, the promises and the check |
-| `packages/checker` | `antt`: behavior, styles, every width, pictures and reports |
+| `packages/anttscript` | `anttscript`: the typed promises, and five layout parts for React |
+| `packages/checker` | `anttscript-checker`, for development only: the `antt` command |
+| `packages/screen` | `anttscript-screen`: reads, lays out and checks generated screens |
+| `packages/prover` | Proves layouts for every order, not only the one on screen |
 | `packages/extension` | The Chrome extension for pull requests |
 | `apps/checkout-demo` | The demo |
-| `examples/shop` | Code that keeps its promises, and the same code with the bug in `broken/` |
+| `examples/constructs` | One small file for each construct, with its bug in `broken/` |
+| `examples/shop` | A small shop, with the same bugs people ship in `broken/` |
+
+The first three are ready to be npm packages, and **none has been published**. `npm run test:packages` packs them, installs them into an empty project with npm and with Bun, and uses them there. The library and checker tests also pass under Bun 1.4.5: `npm run test:bun`.
 
 ## Tests
 
 ```sh
-npm test                                              # types, then everything that needs no browser
-npx playwright install chromium && npm run test:browser   # the same claims in a real Chromium
+npm test                  # types, then everything that needs no browser
+npm run test:packages     # the packed packages, with npm and Bun
+sh start test             # npm test, then the same claims in a real Chromium
 ```
+
+**The Chromium tests haven't run yet.** They are written, and they need a machine that may start a browser. Until they pass, treat what this page says about pictures, styles and layout of React components as untested. The layout of generated screens is checked without a browser, but whether Chrome draws them where the checker says is one of those tests.

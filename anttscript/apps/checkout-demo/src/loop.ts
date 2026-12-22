@@ -1,8 +1,8 @@
 // The one path to the live screen. A builder, AI or not, only ever hands over
 // data. This checks it, sends it back with the reasons, and gives up after a
 // few tries. The last good screen stays up the whole time.
-import { check, explain, sayRanges, usualTests } from "@antt/screen";
-import type { Broken, Order, Report, Screen } from "@antt/screen";
+import { check, explain, sayRanges, usualTests } from "anttscript-screen";
+import type { Broken, Order, Report, Screen } from "anttscript-screen";
 
 export interface Proposal { screen: unknown; note?: string }
 export interface Ask {

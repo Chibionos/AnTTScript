@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { goodScreen, textWidth } from "@antt/screen";
+import { goodScreen, textWidth } from "anttscript-screen";
 
 let html = "";
 before(() => { execFileSync("node", ["build.mjs"], { cwd: new URL("..", import.meta.url) }); html = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"); });

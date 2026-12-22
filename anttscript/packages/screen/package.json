@@ -1,9 +1,17 @@
 {
-  "name": "@antt/screen",
+  "name": "anttscript-screen",
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./font-metrics": "./src/font-metrics.ts" },
-  "dependencies": { "anttscript": "*" },
-  "scripts": { "test": "node --test \"test/*.test.ts\"" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./font-metrics": "./src/font-metrics.ts"
+  },
+  "dependencies": {
+    "anttscript": "*"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "description": "Reads a generated checkout screen, lays it out, and checks its promises at every width."
 }

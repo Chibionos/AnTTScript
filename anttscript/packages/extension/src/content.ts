@@ -1,4 +1,4 @@
-import type { AnttReport } from "@antt/checker";
+import type { AnttReport } from "anttscript-checker";
 import { diffId, OURS, pullPage, putUnder, reportUrl, rowFor } from "./github.ts";
 import type { PullPage } from "./github.ts";
 import { cardsFor, panel } from "./view.ts";

@@ -1,5 +1,5 @@
 {
-  "name": "@antt/prover",
+  "name": "anttscript-prover",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "test": "node --test --test-force-exit \"test/*.test.ts\""
   },
   "dependencies": {
-    "@antt/checker": "*",
-    "@antt/screen": "*",
+    "anttscript-checker": "*",
+    "anttscript-screen": "*",
     "z3-solver": "5.5.0"
   }
 }

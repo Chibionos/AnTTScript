@@ -1,6 +1,5 @@
 // The typed forms. Each promise is an ordinary typed call, so the editor
 // completes it, tsc checks it and a rename updates it.
-import type { ReactNode } from "react";
 
 export type Rules<T> = { readonly [name: string]: (value: T) => boolean };
 export type Ghost<T> = { readonly __ghost: T };
@@ -64,4 +63,4 @@ export interface Contract<P> {
     promises: { readonly [name: string]: (screen: Screen) => boolean };
   };
 }
-export interface Contracted<P> { readonly view: (props: P) => ReactNode; readonly contract: Contract<P> }
+export interface Contracted<P> { readonly view: (props: P) => unknown; readonly contract: Contract<P> }

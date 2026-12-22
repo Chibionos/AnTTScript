@@ -8,14 +8,22 @@ import ts from "ts-ast";
 import { checkBehavior, parse, strip } from "../src/index.ts";
 import { guide, nextReadme, wrong } from "../../../guide/build.ts";
 
+/** Runs a piece of JavaScript as its own file, which every runtime can import. */
+async function load(js: string): Promise<any> {
+  mkdirSync(fixtures, { recursive: true });
+  const dir = mkdtempSync(join(fixtures, "tmp-"));
+  try { writeFileSync(join(dir, "it.mjs"), js); return await import(join(dir, "it.mjs")); } finally { rmSync(dir, { recursive: true }); }
+}
+const fixtures = join(import.meta.dirname, "fixtures");
 const root = resolve(import.meta.dirname, "../../..");
 test("every example in the guide does what the guide says", () => assert.deepEqual(wrong, []));
 test("the guide and the README are up to date", () => {
-  assert.equal(readFileSync(join(root, "GUIDE.md"), "utf8"), guide);
+  // Each JavaScript engine words its own JSON errors.
+  const plain = (s: string) => s.replace(/SyntaxError: [^\n]*?(?=\.? Given)/g, "SyntaxError");
+  assert.equal(plain(readFileSync(join(root, "GUIDE.md"), "utf8")), plain(guide));
   assert.equal(readFileSync(join(root, "README.md"), "utf8"), nextReadme);
 });
 
-const fixtures = join(import.meta.dirname, "fixtures");
 async function given(text: string) {
   mkdirSync(fixtures, { recursive: true });
   const dir = mkdtempSync(join(fixtures, "tmp-"));
@@ -137,7 +145,7 @@ test("stripped examples hold no promises, and still parse where they were", () =
 });
 test("take and once become the value itself", async () => {
   const js = ts.transpileModule(strip("p.ts", readFileSync(join(root, "examples/constructs/src/payment.ts"), "utf8")), { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } }).outputText;
-  const m = await import(`data:text/javascript,${encodeURIComponent(js)}`), sent: unknown[] = [];
+  const m = await load(js), sent: unknown[] = [];
   assert.equal(await m.pay(m.checkout(495), async (p: unknown) => { sent.push(p); return "ok"; }), "ok");
   assert.deepEqual(sent, [{ cents: 495 }]);
 });

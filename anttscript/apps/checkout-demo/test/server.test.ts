@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, request } from "node:http";
-import { goodScreen } from "@antt/screen";
+import { goodScreen } from "anttscript-screen";
 
 // A stand-in for the API, so no key and no network are needed.
 let api: ReturnType<typeof createServer>, server: typeof import("../server.ts").server, at = 0, sent: any = null;

@@ -1,9 +1,7 @@
 // The build your users get. Every promise does nothing here, and the comments
 // tell bundlers they can drop the calls. `antt strip` removes them completely.
 import type { AtMostOnce, Borrowed, Call, Contract, Contracted, Effect, Ghost, Once, Rules, Viewer } from "./types.ts";
-import type { ReactNode } from "react";
 export type * from "./types.ts";
-export { useWidth } from "./width.ts";
 
 /** Every caller must make `condition` true. TypeScript narrows on it. */
 /* @__NO_SIDE_EFFECTS__ */ export function requires(condition: boolean): asserts condition {}
@@ -19,7 +17,7 @@ export { useWidth } from "./width.ts";
 /** A field may be shown only to a viewer who passes its rule. */
 /* @__NO_SIDE_EFFECTS__ */ export function policy<T>(rules: { readonly [K in keyof T]?: (viewer: Viewer, row: T) => boolean }): void {}
 /** Pictures, styles and layout rules for one component. Lives in its own file. */
-/* @__NO_SIDE_EFFECTS__ */ export function contract<P>(view: (props: P) => ReactNode, contract: Contract<NoInfer<P>>): Contracted<P> { return { view, contract }; }
+/* @__NO_SIDE_EFFECTS__ */ export function contract<P>(view: (props: P) => unknown, contract: Contract<NoInfer<P>>): Contracted<P> { return { view, contract }; }
 
 /** This function finishes and never throws. With a condition, only when it holds. */
 /* @__NO_SIDE_EFFECTS__ */ export function total(when?: boolean): void {}

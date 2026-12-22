@@ -41,7 +41,7 @@ export function effectsOf(f: ts.Node, checker: ts.TypeChecker, seen = new Map<ts
 
   const visit = (n: ts.Node, when: "now" | "later"): void => {
     if (ts.isTypeNode(n)) return;
-    if (promiseCall(n, names) && !["once", "atMostOnce", "take", "lend", "useWidth"].includes(promiseCall(n, names)!.name)) return;
+    if (promiseCall(n, names) && !["once", "atMostOnce", "take", "lend"].includes(promiseCall(n, names)!.name)) return;
     if (ts.isFunctionLike(n) && n !== f) {
       // A named function counts where it is used, and any other one where it is handed over.
       if (ts.isFunctionDeclaration(n) || (ts.isVariableDeclaration(n.parent) && n.parent.initializer === n)) return;

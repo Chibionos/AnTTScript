@@ -1,5 +1,5 @@
-import { check, compare, goodScreen, initialCheckout, layout, limits, notCovered, parseScreen, promises, render, sampleOrder as order, sayRanges, standard, step } from "@antt/screen";
-import type { Broken, Button, CheckoutEvent, CheckoutState, Node, Phase, Screen, Text, Theme } from "@antt/screen";
+import { check, compare, goodScreen, initialCheckout, layout, limits, notCovered, parseScreen, promises, render, sampleOrder as order, sayRanges, standard, step } from "anttscript-screen";
+import type { Broken, Button, CheckoutEvent, CheckoutState, Node, Phase, Screen, Text, Theme } from "anttscript-screen";
 import { findAi } from "./ai.ts";
 import type { Found } from "./ai.ts";
 import { builtIn, NotUnderstood } from "./builder.ts";

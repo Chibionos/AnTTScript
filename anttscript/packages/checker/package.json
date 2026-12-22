@@ -1,10 +1,39 @@
 {
-  "name": "@antt/checker",
+  "name": "anttscript-checker",
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "bin": { "antt": "./bin/antt.mjs" },
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "anttscript": "*" },
-  "scripts": { "test": "node --test \"test/*.test.ts\"" }
+  "bin": {
+    "antt": "./bin/antt.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "anttscript": "*",
+    "@fontsource/inter": "^5.3.2",
+    "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
+    "ts-ast": "npm:typescript@^6.0.3"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "description": "Checks anttscript promises: functions, data, layout, styles and pictures.",
+  "peerDependencies": {
+    "playwright": ">=1.50",
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  }
 }

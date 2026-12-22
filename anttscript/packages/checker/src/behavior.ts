@@ -2,10 +2,11 @@
 // every short run of events. These are tests of real code. They find bugs and
 // don't prove there are none.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
 import * as esbuild from "esbuild";
+import { recorderPath, typesPath } from "./paths.ts";
 import ts from "ts-ast";
 import { functionName, imported, instrument, isAsync, lineOf, lint, parse, promiseCall, topLevel } from "./source.ts";
 import type { Problem } from "./source.ts";
@@ -30,9 +31,6 @@ export interface Outcome {
 export interface Assumption { file: string; line: number; about: string; reason: string }
 export interface BehaviorReport { outcomes: Outcome[]; problems: Problem[]; assumed: Assumption[] }
 
-const here = dirname(fileURLToPath(import.meta.url));
-const recorderPath = resolve(here, "../../anttscript/src/recorder.ts");
-const typesPath = resolve(here, "../../anttscript/src/index.ts");
 const CAP = 20_000, CANCEL_CAP = 2_000, DEPTH = 5, MAX_STATES = 4_000;
 
 export function program(files: string[]): ts.Program {
@@ -53,7 +51,7 @@ async function load(file: string, prog: ts.Program): Promise<Record<string, any>
       plugins: [{ name: "antt", setup(b) {
         b.onResolve({ filter: /^anttscript$/ }, () => ({ path: recorderPath }));
         b.onLoad({ filter: /\.tsx?$/ }, a => {
-          if (a.path.startsWith(resolve(here, "../../anttscript"))) return null;
+          if (a.path.startsWith(dirname(recorderPath))) return null;
           const typed = prog.getSourceFile(a.path), text = typed ? exactText(typed, prog.getTypeChecker()) : readFileSync(a.path, "utf8");
           const extra = a.path === file ? `\nexport { recorded as __antt_recorded, RequiresBroken as __antt_RequiresBroken, EnsuresBroken as __antt_EnsuresBroken, Assumed as __antt_Assumed, ClaimBroken as __antt_ClaimBroken, TooLong as __antt_TooLong, Inexact as __antt_Inexact, run as __antt_run } from "anttscript";\nexport const __antt_names = { ${topLevel(parse(file, text)).join(", ")} };` : "";
           return { contents: instrument(a.path, text) + extra, loader: a.path.endsWith("x") ? "tsx" : "ts", resolveDir: dirname(a.path) };
@@ -87,7 +85,7 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
     ...[...prog.getSyntacticDiagnostics(sf), ...prog.getSemanticDiagnostics(sf)].map(d => ({ file, line: d.start === undefined ? 1 : sf.getLineAndCharacterOfPosition(d.start).line + 1, message: ts.flattenDiagnosticMessageText(d.messageText, " ") })),
     ...lint(sf, checker), ...casts(sf, checker),
   ];
-  if (![...names.values()].some(n => n !== "contract" && n !== "useWidth") || problems.length) return { outcomes, problems, assumed };
+  if (![...names.values()].some(n => n !== "contract") || problems.length) return { outcomes, problems, assumed };
 
   const read = (about: string, line: number, promise: string, wrong: readonly { line: number; message: string }[]) => {
     const one = wrong[0];
@@ -124,10 +122,10 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
   const wanted = (n: ts.Node) => { for (let p = n.parent; p; p = p.parent) if (ts.isCallExpression(p) && p.typeArguments?.[0]) return `a ${p.typeArguments[0].getText(sf)}`; return "the value"; };
   visitAll(sf);
 
-  const runs = [...names.values()].some(n => !["contract", "useWidth", "effects", "once", "atMostOnce", "take", "Once", "AtMostOnce", "Borrowed", "Sendable", "lend"].includes(n));
+  const runs = [...names.values()].some(n => !["contract", "effects", "once", "atMostOnce", "take", "Once", "AtMostOnce", "Borrowed", "Sendable", "lend"].includes(n));
   if (!runs) return { outcomes, problems, assumed };
-  const mod = await load(file, prog), real = mod.__antt_names as Record<string, any>, rec = mod.__antt_recorded(file) as import("../../anttscript/src/recorder.ts").Recorded;
-  const run = mod.__antt_run as typeof import("../../anttscript/src/recorder.ts").run;
+  const mod = await load(file, prog), real = mod.__antt_names as Record<string, any>, rec = mod.__antt_recorded(file) as import("anttscript/recorder").Recorded;
+  const run = mod.__antt_run as typeof import("anttscript/recorder").run;
   const rules = new Map<string, Record<string, (v: any) => boolean>>();
   for (const k of rec.keeps) rules.set(k.type, { ...rules.get(k.type), ...k.rules });
   const keepsOf = (t: ts.Type) => { const n = t.aliasSymbol?.name ?? t.symbol?.name ?? ""; return rules.has(n) ? n : null; };
@@ -232,7 +230,7 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
       // An argument that failed is the caller's business, unless this says it always finishes.
       if (failures.has(e) && !run.mustFinish && run.mayThrow !== false) return null;
       if (e instanceof mod.__antt_ClaimBroken || e instanceof mod.__antt_Inexact || e instanceof mod.__antt_TooLong) return { why: e.message };
-      if (e instanceof TypeError && /read only|not extensible|Cannot (assign|add|delete)/.test(e.message)) return { why: "it changes its own input" };
+      if (e instanceof TypeError && /read only|readonly property|not extensible|non-extensible|Cannot (assign|add|delete)|Unable to delete/.test(e.message)) return { why: "it changes its own input" };
       if (run.mayThrow === true && !run.mustFinish) return null;
       return { why: `it threw ${e?.name ?? "an error"}: ${e?.message ?? e}` };
     };

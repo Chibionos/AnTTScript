@@ -6,7 +6,7 @@ import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Ask } from "./src/loop.ts";
 import { system, userMessage } from "./src/prompt.ts";
-import { parseScreen } from "@antt/screen";
+import { parseScreen } from "anttscript-screen";
 
 const port = Number(process.env.PORT ?? 4321), model = process.env.ANTT_MODEL ?? "claude-opus-5-6";
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE || existsSync(join(homedir(), ".config/anthropic")));

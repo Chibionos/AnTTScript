@@ -1,7 +1,7 @@
 // A small builder for when there is no AI. It knows a fixed list of phrases
 // and says so. It gets no special treatment: its drafts go through the same
 // checks, and it repairs them by reading the same findings.
-import type { Broken, Button, Color, Node, Row, Screen, Sidebar, Stack, Text } from "@antt/screen";
+import type { Broken, Button, Color, Node, Row, Screen, Sidebar, Stack, Text } from "anttscript-screen";
 import type { Ask, Builder } from "./loop.ts";
 
 type Slot = "items" | "fee" | "total" | "pay" | "cancel" | "title";

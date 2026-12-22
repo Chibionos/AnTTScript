@@ -6,7 +6,7 @@ export const promiseNames = ["requires", "ensures", "keeps", "law", "ghost", "po
 const erased = new Set<string>(promiseNames.filter(n => !["requires", "ghost", "contract"].includes(n)));
 /** These stand for the value itself once the code ships. */
 const seeThrough = new Set(["once", "atMostOnce", "take"]);
-const works = new Set(["lend", "useWidth"]);
+const works = new Set(["lend"]);
 
 export interface Problem { file: string; line: number; message: string }
 export const lineOf = (sf: ts.SourceFile, node: ts.Node): number => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;

@@ -2,6 +2,7 @@
 // so a raw value is a type error. Each part can carry a name for contracts.
 import type { CSSProperties, ReactNode } from "react";
 import type { ColorToken, RadiusToken } from "./types.ts";
+export { useWidth } from "./width.ts";
 
 export type Space = 0 | 4 | 8 | 12 | 16 | 20 | 24 | 32;
 interface Common { part?: string; children?: ReactNode }

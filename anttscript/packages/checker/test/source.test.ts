@@ -26,7 +26,10 @@ test("strip removes promises and keeps every line where it was", () => {
 });
 test("stripped code still runs the same", async () => {
   const js = run("gallery.ts", strip("gallery.ts", readFileSync(join(shop, "gallery.ts"), "utf8"), { dropRequires: true }));
-  const m = await import(`data:text/javascript,${encodeURIComponent(js)}`), p = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  mkdirSync(join(import.meta.dirname, "fixtures"), { recursive: true });
+  const dir = mkdtempSync(join(import.meta.dirname, "fixtures/tmp-")), at = join(dir, "it.mjs");
+  writeFileSync(at, js);
+  const m = await import(at).finally(() => rmSync(dir, { recursive: true })), p = [{ id: "a" }, { id: "b" }, { id: "c" }];
   assert.deepEqual(m.remove({ photos: p, selected: 1 }, 0), { photos: [p[1], p[2]], selected: 0 });
 });
 test("strip can't glue two lines together", () => {

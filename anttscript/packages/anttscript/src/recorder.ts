@@ -1,8 +1,6 @@
 // What `antt check` loads in place of "anttscript". The checker rewrites each
 // promise so that it arrives here with its name and place, then calls it.
 import type { Call, Contract, Contracted, Ghost, Rules, Viewer } from "./types.ts";
-import type { ReactNode } from "react";
-export { useWidth } from "./width.ts";
 export { atMostOnce, lend, once, take } from "./used.ts";
 
 export class RequiresBroken extends Error {
@@ -40,7 +38,7 @@ export function law(name: string, rule: (...args: any[]) => boolean, file?: stri
 export function policy(rules: Record<string, (viewer: Viewer, row: any) => boolean>, type?: string, file?: string): void { recorded(file!).policies.push({ type: type!, rules }); }
 export function ghost<T>(value: () => T): Ghost<T> { return { __ghost: value() }; }
 export function reveal<T>(value: Ghost<T>): T { return value.__ghost; }
-export function contract<P>(view: (props: P) => ReactNode, contract: Contract<P>): Contracted<P> { return { view, contract }; }
+export function contract<P>(view: (props: P) => unknown, contract: Contract<P>): Contracted<P> { return { view, contract }; }
 export function order(_name: string, compare: (a: any, b: any) => number, file?: string): void { recorded(file!).orders.push({ compare }); }
 export function equality(_name: string, same: (a: any, b: any) => boolean, shown?: ((v: any) => unknown) | null, file?: string): void { recorded(file!).equalities.push({ same, ...(shown ? { shown } : {}) }); }
 export function guard(_name: string, is: (v: unknown) => boolean, file?: string): void { recorded(file!).guards.push({ is }); }
