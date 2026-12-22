@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/Uphold/Uphold.csproj" />
+  <Project Path="src/Uphold.Analyzers/Uphold.Analyzers.csproj" />
+  <Project Path="src/Uphold.Testing/Uphold.Testing.csproj" />
+  <Project Path="src/Uphold.Tool/Uphold.Tool.csproj" />
+  <Project Path="examples/Kept/Kept.csproj" />
+  <Project Path="tests/Uphold.Tests.csproj" />
+</Solution>

@@ -5,7 +5,7 @@ description: Write promises (requires, ensures, laws and what a type keeps) besi
 
 # Promises
 
-A promise says what code is for, in the code's own language. A checker then tries to break it. Read the page for the language you're in first: [Python](languages/python.md).
+A promise says what code is for, in the code's own language. A checker then tries to break it. Read the page for the language you're in first: [Python](languages/python.md) or [C#](languages/csharp.md).
 
 ## Write
 

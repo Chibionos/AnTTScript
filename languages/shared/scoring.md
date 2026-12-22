@@ -33,3 +33,18 @@ Then both releases are checked with what it wrote.
 The same releases go through the language's type checkers and linters at their strictest. A tool gets the credit when it reports something on "before" that is about the bug and is gone from "after". The same promises also go through the language's own testing and proving tools, to see whether a checker of our own is worth having.
 
 The checker is frozen while this runs. A fault in it that comes up is written down, and fixed only after the score.
+
+## The same rule for C#
+
+Written and pushed on December 22, 2026, before anyone looked at a bug in a C# package. What isn't named here is as above.
+
+1. The list is [nuget.org's own](https://www.nuget.org/packages?sortby=totalDownloads-desc), by total downloads, the first 800. It's longer because much of it is made of parts of .NET.
+2. A repository counts once, with its most downloaded package, and not at all when it publishes more than ten of the 800. That leaves out .NET itself, Azure, AWS and the like. The package has to run on .NET 8 without needing any package but Microsoft's own, and have public source under git tags.
+3. The same words in the first sentence of its description drop it. These do too: test, mock, assert, analyzer, generator, UI, WPF, Xamarin, SQL, database, MVC, web, compiler. A package written in F# or C++ is out.
+4. Commits are picked by the same words. A script compares the C# files outside tests, samples, benchmarks and build tools, with comments and white space taken out.
+5. "After" is the first stable version on nuget.org whose tag holds the commit, and "before" is the stable version just before it.
+6. The newest five in each, from the first eight packages that have five.
+
+The agent gets the "before" package and its source at that tag, without tests, change log or history. It writes promises with `About`, `AboutEvery` and `[Law]`, since the code isn't its own.
+
+What the build can judge doesn't come into this score. The build reads source, and these are packages. The examples and the tests measure that part.

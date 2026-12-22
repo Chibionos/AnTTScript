@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <ProjectReference Include="../src/Uphold.Testing/Uphold.Testing.csproj" />
+    <ProjectReference Include="../src/Uphold.Analyzers/Uphold.Analyzers.csproj" />
+    <ProjectReference Include="../src/Uphold.Tool/Uphold.Tool.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../examples/Kept/Kept.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>
