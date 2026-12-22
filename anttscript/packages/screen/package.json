@@ -1,0 +1,8 @@
+{
+  "name": "@antt/screen",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./font-metrics": "./src/font-metrics.ts" },
+  "scripts": { "test": "node --test \"test/*.test.ts\"" }
+}
