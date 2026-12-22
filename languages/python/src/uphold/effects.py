@@ -128,7 +128,7 @@ def read(fn: Any) -> list[tuple[str, str, int]]:
         value: Any = None
         path, line = "", code.co_firstlineno
         for op in dis.get_instructions(code):
-            line = op.line_number or line
+            line = (op.positions.lineno if op.positions else None) or line
             if op.opname in ("LOAD_GLOBAL", "LOAD_NAME"):
                 name = str(op.argval)
                 builtins = scope.get("__builtins__", {})
