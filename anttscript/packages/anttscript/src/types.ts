@@ -60,8 +60,10 @@ export interface Person {
   press(part: string): void;
   /** Replaces what the box holds, one letter at a time. */
   type(part: string, text: string): void;
-  /** Presses a key in whatever has the focus. */
-  key(key: string, how?: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean; composing?: boolean }): void;
+  /** Pastes at once, as `onPaste` and then as text. */
+  paste(part: string, text: string): void;
+  /** Presses a key in whatever has the focus. `held` is a key that repeats, and `composing` is one that belongs to an input method. */
+  key(key: string, how?: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean; composing?: boolean; held?: boolean }): void;
   focus(part: string): void;
   hover(part: string): void;
   /** Lets time pass, so that timers run. */
@@ -72,7 +74,12 @@ export interface Page {
   has(part: string): boolean;
   count(part: string): number;
   text(part: string): string;
+  /** The text of every part that fits, in order. */
+  texts(part: string): string[];
   value(part: string): string;
+  checked(part: string): boolean | "mixed";
+  /** Whether it is `disabled` or `aria-disabled`. */
+  disabled(part: string): boolean;
   /** An attribute, or null when it isn't there. */
   attr(part: string, name: string): string | null;
   /** Whether the focus is on this part or inside it. */
@@ -86,7 +93,7 @@ export interface Life<P> {
   acts?: { readonly [name: string]: ((person: Person) => void) | { readonly props: Partial<P> } };
   /** Rules that hold at the start and after every act. `acts` names what was done so far, the latest last. */
   keeps?: { readonly [name: string]: (page: Page, acts: readonly string[]) => boolean };
-  /** Rules about the calls it makes through its props. */
+  /** Rules about the calls it makes through its props, whatever their names. */
   calls?: Rules<readonly Call[]>;
   /** Built-in rules that don't apply to this component, each with the reason. */
   except?: { readonly [K in LifeRule]?: string };

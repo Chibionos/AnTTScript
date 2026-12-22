@@ -1,0 +1,1 @@
+{ "name": "anttscript-examples-fresh-bugs", "private": true, "type": "module", "dependencies": { "anttscript": "*" } }

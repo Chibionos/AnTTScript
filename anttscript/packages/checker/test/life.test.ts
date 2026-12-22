@@ -2,7 +2,7 @@
 // its bug, and a component without the bug passes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkLife, lifeRules } from "../src/index.ts";
@@ -39,6 +39,49 @@ test("an interval that is left running is found, and time only passes when told"
   const view = `export function View() { const [n, set] = useState(0); useEffect(() => { const t = setInterval(() => set(x => x + 1), 1000); return () => { void t; }; }, []); return <output data-part="n">{n}</output>; }`, life = `{ starts: { one: {} }, acts: { wait: p => p.wait(2500) }, keeps: { counts: (page, acts) => page.text("n") === String(Math.floor(acts.length * 2.5)) } }`;
   assert.ok((await given(view, life)).some(r => r.status === "broken" && r.promise === lifeRules.leftovers));
   assert.deepEqual((await given(view.replace("void t", "clearInterval(t)"), life)).filter(r => r.status === "broken"), []);
+});
+test("a focused button that becomes disabled leaves a keyboard stuck", async () => {
+  const view = `export function View() { const [n, set] = useState(0); return <button type="button" disabled={n > 0} onClick={() => set(n + 1)}>Go</button>; }`;
+  assert.match((await given(view, toggle)).find(r => r.promise === lifeRules.focus)!.why!, /disabled/);
+  assert.deepEqual((await given(view.replace("disabled=", "aria-disabled="), toggle)).filter(r => r.status !== "checked"), []);
+});
+test("a promise that fails with nobody waiting is a finding, and doesn't end the check", () => {
+  // In a process of its own, since the test runner also listens for these.
+  const run = (then: string) => {
+    mkdirSync(fixtures, { recursive: true });
+    const dir = mkdtempSync(join(fixtures, "life-"));
+    try {
+      writeFileSync(join(dir, "View.tsx"), `import { useState } from "react"; export function View({ load }: { load: () => Promise<number> }) { const [n, set] = useState(0); return <button type="button" data-n={n} onClick={() => { load().then(${then}); }}>Go</button>; }`);
+      writeFileSync(join(dir, "View.contract.tsx"), `import { contract } from "anttscript"; import { View } from "./View.tsx"; export default contract(View, { life: { starts: { one: { load: () => Promise.reject(new Error("offline")) } }, acts: { press: p => p.press("Go") } } });`);
+      const r = spawnSync(process.execPath, [resolve(import.meta.dirname, "../bin/antt.mjs"), "check", dir, "--out", join(dir, "out")], { encoding: "utf8" });
+      return { code: r.status, text: r.stdout + r.stderr };
+    } finally { rmSync(dir, { recursive: true }); }
+  };
+  const bad = run("set"), good = run("set, () => set(-1)");
+  assert.equal(bad.code, 1); assert.match(bad.text, /after press: a promise failed and nothing handled it: offline/);
+  assert.equal(good.code, 0, good.text);
+});
+test("the project's own short names for folders work, in a component and in a function", () => {
+  mkdirSync(fixtures, { recursive: true });
+  const dir = mkdtempSync(join(fixtures, "life-")), put = (n: string, t: string) => { mkdirSync(join(dir, n, ".."), { recursive: true }); writeFileSync(join(dir, n), t); };
+  try {
+    put("package.json", "{}"); put("tsconfig.json", `{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }`); put("src/lib/inc.ts", "export const inc = (n: number) => n + 1;"); put("src/a.module.css", ".a {}");
+    put("src/View.tsx", `import { useState } from "react"; import { inc } from "@/lib/inc"; import s from "./a.module.css"; export function View() { const [n, set] = useState(0); return <button type="button" className={s.a} data-part="b" onClick={() => set(inc(n))}>{n}</button>; }`);
+    put("src/View.contract.ts", `import { contract } from "anttscript"; import { View } from "@/View"; export default contract(View, { life: { starts: { one: {} }, acts: { press: p => p.press("b") }, keeps: { counts: (page, acts) => page.text("b") === String(acts.length) } } });`);
+    put("src/two.ts", `import { ensures } from "anttscript"; import { inc } from "@/lib/inc"; export function two(n: number): number { ensures<number>({ more: r => r > n }); return inc(inc(n)); }`);
+    const r = spawnSync(process.execPath, [resolve(import.meta.dirname, "../bin/antt.mjs"), "check", join(dir, "src"), "--out", join(dir, "out")], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /10 promises kept/);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+test("many acts: every order of two is tried, and the report says how far it got", async () => {
+  const view = `export function View() { const [n, set] = useState(0); return <button type="button" data-part="b" onClick={() => set(n + 1)}>{n}</button>; }`, acts = Array.from({ length: 14 }, (_, i) => `a${i}: p => p.press("b")`).join(", ");
+  const r = (await given(view, `{ starts: { one: {} }, acts: { ${acts} }, keeps: { counts: (page, acts) => page.text("b") === String(acts.length) } }`)).find(x => x.promise === "counts")!;
+  assert.equal(r.status, "checked"); assert.match(r.why!, /every order of 2 acts was tried, and \d+ of the 2,744 orders of 3/);
+});
+test("a page tells what is checked, disabled and listed, and every function in the props is watched", async () => {
+  const view = `export function View({ find }: { find: (t: string) => string[] }) { const [t, set] = useState(""); return <><input aria-label="Text" value={t} onChange={e => set(e.target.value)} /><input type="checkbox" aria-label="Some" readOnly ref={e => { if (e) e.indeterminate = true; }} /><button type="button" aria-disabled="true">Go</button><ul>{find(t).map(x => <li key={x}>{x}</li>)}</ul></>; }`;
+  const r = await given(view, `{ starts: { one: { find: (t: string) => [t + "1", t + "2"] } }, acts: { paste: p => p.paste("Text", "ab") }, keeps: { all: (page, acts) => page.checked("Some") === "mixed" && page.disabled("Go") && page.texts("[id=root] li").join() === (acts.length ? "ab1,ab2" : "1,2") || acts.length > 1 }, calls: { asked: log => log.every(c => c.name === "find") && log.length > 0 } }`);
+  assert.deepEqual(r.filter(x => x.status !== "checked"), []);
 });
 test("a rule of its own is broken by the shortest run of acts", async () => {
   const r = await given(`export function View() { const [n, set] = useState(0); return <button type="button" data-part="b" onClick={() => set(n + 1)}>{n}</button>; }`, `{ starts: { one: {} }, acts: { press: p => p.press("b"), other: p => p.press("nothing here") }, keeps: { below2: page => Number(page.text("b")) < 2 }, except: { server: "never drawn there" } }`);

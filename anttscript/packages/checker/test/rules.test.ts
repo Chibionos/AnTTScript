@@ -38,8 +38,14 @@ const quiet: [string, string][] = [
   ["the time, handed to a component that may not draw it", `export const A = () => <Row made={{ at: new Date() }} />; const Row = (p: { made: { at: Date } }) => <p>x</p>;`],
   ["an effect that is meant to run once", `import { useEffect, useRef } from "react"; export function useA(go: () => void) { const started = useRef(false); useEffect(() => { if (started.current) return; started.current = true; go(); }, []); }`],
   ["the end of a wait, and its errors", `import { useEffect, useState } from "react"; export function useA(id: string, load: (id: string) => Promise<void>) { const [b, setB] = useState(true), [e, setE] = useState<unknown>(); useEffect(() => { const run = async () => { try { await load(id); } catch (x) { setE(x); } finally { setB(false); } }; void run(); }, [id]); return [b, e]; }`],
+  ["work that is guarded to happen once", `import { useEffect, useRef } from "react"; export function useA(go: () => void) { const started = useRef(false); useEffect(() => { if (!started.current) { go(); started.current = true; } }, []); }`],
+  ["pushing to a list it made from a prop", `export function A({ rows }: { rows: number[] }) { rows = rows.filter(r => r > 0); rows.push(1); return <p>{rows.join()}</p>; }`],
+  ["a read of the page behind a check for the server", `declare const useIsSSR: () => boolean; import { useState } from "react"; export function A() { const isSSR = useIsSSR(); const [w] = useState(() => (isSSR ? 0 : window.innerWidth)); return <p>{w}</p>; }`],
+  ["an answer that doesn't depend on what changed", `import { useEffect, useState } from "react"; declare const load: () => Promise<number>; export function useA(on: boolean) { const [m, setM] = useState<number>(); useEffect(() => { if (on && !m) load().then(setM); }, [on, m]); return m; }`],
 ];
 for (const [name, code] of quiet) test(`says nothing about ${name}`, () => assert.deepEqual(found({ "a.tsx": code }), []));
+test("a setter that gets the answer straight from then is a late reply too", () => assert.deepEqual(found({ "a.tsx": `import { useEffect, useState } from "react"; export function useA(q: string, find: (q: string) => Promise<string[]>) { const [r, setR] = useState<string[]>([]); useEffect(() => { find(q).then(setR); }, [q]); return r; }` }), ["late-reply"]));
+test("asking about composing somewhere else in the file isn't asking in the handler", () => assert.deepEqual(found({ "a.tsx": `import { useState } from "react"; export const other = (e: InputEvent) => e.isComposing; export function A({ go }: { go: () => void }) { const [t, set] = useState(""); const down = (e: any) => { if (e.key === "Enter") go(); }; return <input value={t} onChange={e => set(e.target.value)} onKeyDown={down} />; }` }), ["enter-while-composing"]));
 test("follows an id through a shared context", () => assert.deepEqual(found({ "a.tsx": `declare function useFieldContext(): { inputId: string };
 export function Box() { const { inputId } = useFieldContext(); return <input id={inputId} />; }
 export function Show() { const { inputId } = useFieldContext(); return <button type="button" id={inputId}>Show</button>; }` }), ["id-used-once"]));
@@ -48,6 +54,11 @@ test("the rule about the first render stays off without a server", () => given({
 test("a server for one app of a project says nothing about another", () => given({ "site/package.json": "{}", "site/a.tsx": `"use client";\nexport const A = () => <p>{window.innerWidth}</p>;`, "tool/package.json": "{}", "tool/a.tsx": `import { createRoot } from "react-dom/client"; const A = () => <p>{window.innerWidth}</p>; createRoot(document.body).render(<A />);` }, dir =>
   assert.deepEqual(checkRules([join(dir, "site/a.tsx"), join(dir, "tool/a.tsx")]).findings.map(f => f.file), [join(dir, "site/a.tsx")])));
 test("Tailwind and other packages set variables too", () => assert.deepEqual(found({ "a.css": `@import "tailwindcss"; .a { width: var(--breakpoint-sm); color: var(--shiki-dark); top: var(--gone); }`, "b.ts": `import { codeToHtml } from "shiki"; export { codeToHtml };` }), ["css-variable-exists"]));
+test("a stylesheet may set touch-action for the part that is dragged", () => {
+  const drag = `export const Thumb = () => <div className="thumb" onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={() => {}} />;`;
+  assert.deepEqual(found({ "a.tsx": drag, "a.css": ".thumb { touch-action: none }" }), []);
+  assert.deepEqual(found({ "a.tsx": drag, "a.css": ".other { touch-action: none } .thumb { touch-action: auto }" }), ["drag-by-touch"]);
+});
 test("a CSS variable may be set in another file, or by a script", () => assert.deepEqual(found({ "a.css": `.a { color: var(--ink); top: var(--y); left: var(--x, 0); width: var(--col-3); }`, "b.css": `:root { --ink: #000 }`, "c.tsx": "export const s = { '--y': 1, [`--col-${1}`]: 2 };" }), []));
 test("a finding can be set aside, and only with a reason", () => given({ "a.tsx": `export const A = ({ l }: { l: string[] }) => <p>\n{/* antt-ignore zero-is-shown: never empty */}\n{l.length && "x"}</p>;`, "b.tsx": `export const B = ({ l }: { l: string[] }) => <p>\n{/* antt-ignore zero-is-shown */}\n{l.length && "x"}</p>;` }, dir => {
   const r = checkRules([join(dir, "a.tsx"), join(dir, "b.tsx")]);

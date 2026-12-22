@@ -7,6 +7,7 @@ import { checkContracts, findContracts, hasBrowser } from "./contracts.ts";
 import type { ContractResult } from "./contracts.ts";
 import { checkLife, contractParts, lifeOutcomes } from "./life.ts";
 import { quickCheck } from "./quick.ts";
+import { plural } from "./source.ts";
 import { comment, compareAll, finish, headline, html } from "./report.ts";
 import type { AnttReport } from "./report.ts";
 import { imported, parse, rawStyles, strip } from "./source.ts";
@@ -23,6 +24,7 @@ antt check [folder]              check every promise and every built-in rule
   --out <folder>                 where the report goes (default .antt/report)
   --no-browser                   only check functions and data
   --no-rules                     only check what is promised
+  --verbose                      list the promises that were kept too
 antt quick [folder]              only what is fast enough for every build and save
 antt rules [folder]              only the built-in rules, which need no promises
   --all                          also show what the baseline lists
@@ -60,7 +62,7 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
     const a = argv[i]!;
     if (!a.startsWith("--")) words.push(a);
     else if (["--base", "--out", "--since", "--only"].includes(a)) { const v = argv[++i]; if (!v) { say(`${a} needs a value`); return 2; } flags.set(a, v); }
-    else if (["--no-browser", "--no-rules", "--drop-requires", "--dry-run", "--no-skill", "--all", "--json", "--write-baseline", "--list"].includes(a)) flags.set(a, true);
+    else if (["--no-browser", "--no-rules", "--drop-requires", "--dry-run", "--no-skill", "--all", "--json", "--write-baseline", "--list", "--verbose"].includes(a)) flags.set(a, true);
     else if (a === "--help" || a === "-h") { say(help); return 0; }
     else { say(`unknown option ${a}\n${help}`); return 2; }
   }
@@ -83,7 +85,7 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
     else {
       for (const f of show) say(`✗ ${place(f)}  ${f.message}  [${f.rule}]`);
       for (const f of near(r.setAside)) say(`! ${place(f)}  ${f.rule} set aside: ${f.reason}`);
-      say(`${show.length ? "\n" : ""}${r.files.toLocaleString("en-US")} files read, ${show.length} ${flags.has("--all") ? "in all" : "new"}${known.length ? `, ${known.length} in the baseline` : ""}${fixed && !only ? `. ${fixed} in the baseline ${fixed === 1 ? "is" : "are"} gone. Run antt rules --write-baseline to drop them` : ""}`);
+      say(`${show.length ? "\n" : ""}${plural(r.files, "file")} read, ${show.length} ${flags.has("--all") ? "in all" : "new"}${known.length ? `, ${known.length} in the baseline` : ""}${fixed && !only ? `. ${fixed} in the baseline ${fixed === 1 ? "is" : "are"} gone. Run antt rules --write-baseline to drop them` : ""}`);
     }
     if (!r.files && !flags.has("--json")) say("No files were read, so this isn't a pass. Git may ignore them, or antt.config.json may exclude them");
     return show.length ? 1 : r.files ? 0 : 2;
@@ -91,7 +93,7 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
   if (command === "quick") {
     const r = await quickCheck(resolve(target), { rules: !flags.has("--no-rules") }), broken = r.marks.filter(m => m.kind === "broken");
     for (const m of r.marks) say(`${m.kind === "broken" ? "✗" : "–"} ${place(m)}  ${m.message}${m.rule ? `  [${m.rule}]` : ""}`);
-    say(`${r.marks.length ? "\n" : ""}${r.files.toLocaleString("en-US")} files and ${r.promises} promises in ${(r.ms / 1000).toFixed(1)} s, ${broken.length} broken${r.marks.length > broken.length ? `, ${r.marks.length - broken.length} not checked` : ""}. Components, layout and pictures wait for antt check`);
+    say(`${r.marks.length ? "\n" : ""}${plural(r.files, "file")} and ${plural(r.promises, "promise")} in ${(r.ms / 1000).toFixed(1)} s, ${broken.length} broken${r.marks.length > broken.length ? `, ${r.marks.length - broken.length} not checked` : ""}. Components, layout and pictures wait for antt check`);
     if (!r.files) say("No files were read, so this isn't a pass. Git may ignore them, or antt.config.json may exclude them");
     return broken.length ? 1 : r.marks.length || !r.files ? 2 : 0;
   }
@@ -116,7 +118,7 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
     const { config, root } = readConfig(dir), r = checkRules(projectFiles(dir, config, root), { off: Object.keys(config.off), ...(config.server === undefined ? {} : { server: config.server }) }), { fresh, known } = sinceBaseline(root, r);
     problems.push(...fresh.map(f => ({ file: f.file, line: f.line, message: `${f.message} [${f.rule}]` })));
     assumed.push(...r.setAside.map(f => ({ file: f.file, line: f.line, about: f.rule, reason: f.reason })), ...Object.entries(config.off).map(([rule, reason]) => ({ file: join(root, configName), line: 1, about: `${rule}, which is off`, reason })));
-    if (known.length) say(`– ${known.length} findings are in the baseline and don't count. Run antt rules --all to see them`);
+    if (known.length) say(`– ${plural(known.length, "finding")} in the baseline ${known.length === 1 ? "doesn't" : "don't"} count. Run antt rules --all to see them`);
   }
 
   const written = statSync(dir).isDirectory() ? findContracts(dir) : [], contracts = written.filter(f => { const p = contractParts(f); return !p.has("life") || p.size > 1; }), wantsBrowser = !flags.has("--no-browser");
@@ -158,10 +160,16 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
   writeFileSync(join(out, "comment.md"), comment(report, n => n));
 
   for (const p of problems) say(`✗ ${place(p)}  ${p.message}`);
-  for (const o of behavior) {
+  const kept = behavior.filter(o => o.status === "checked"), full = flags.has("--verbose");
+  for (const o of full ? behavior : behavior.filter(o => o.status !== "checked")) {
     say(`${o.status === "checked" ? "✓" : o.status === "broken" ? "✗" : "–"} ${place(o)}  ${o.about}: ${o.promise}  ${o.status}${o.status === "not checked" ? "" : o.read ? " by reading the code" : `, ${o.cases.toLocaleString("en-US")} ${o.cases === 1 ? "case" : "cases"}${o.all ? "" : " (a sample)"}`}`);
     if (o.why) say(`    ${o.why}`);
     if (o.example) say(`    ${o.example.events ? `events ${show(o.example.events)}` : `input ${show(o.example.input)}`}\n    result ${show(o.example.result)}`);
+  }
+  if (!full && kept.length) {
+    say(`✓ ${kept.length.toLocaleString("en-US")} ${kept.length === 1 ? "promise" : "promises"} kept. List them with --verbose`);
+    // Where only some of the cases were tried, that is said even when each one passed.
+    for (const why of new Set(kept.filter(o => o.why).map(o => `${place(o)}  ${o.about}: ${o.why}`))) say(`  ${why}`);
   }
   for (const a of assumed) say(`! ${place(a)}  ${a.about} takes this as true: ${a.reason}`);
   for (const c of report.contracts) {

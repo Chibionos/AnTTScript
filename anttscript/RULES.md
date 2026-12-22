@@ -174,7 +174,7 @@ export function Slider() {
 What the checker says:
 
 ```text
-line 7: nothing in this file sets touch-action, so a touch browser takes the drag as scrolling
+line 7: nothing sets touch-action for it, so a touch browser takes the drag as scrolling
 ```
 
 Fixed:

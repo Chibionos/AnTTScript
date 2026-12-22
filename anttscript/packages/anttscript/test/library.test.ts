@@ -1,4 +1,6 @@
 // The library on its own: nothing in production, and early errors in development.
+import { readFileSync } from "node:fs";
+import * as library from "../src/index.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as prod from "../src/index.ts";
@@ -32,3 +34,8 @@ test("a loan can be read and changed while it lasts, and not after", () => {
   assert.throws(() => item.n, /loan is over/);
 });
 test("a loan can't be awaited", () => assert.throws(() => dev.lend({ n: 1 }, async d => d.n), /await/));
+
+test("API.md lists every function there is", () => {
+  const said = readFileSync(new URL("../../../API.md", import.meta.url), "utf8").split("**From `anttscript`:**")[1]!.split("\n")[0]!, listed = [...said.matchAll(/`(\w+)`/g)].map(m => m[1]).sort();
+  assert.deepEqual(listed, Object.keys(library).sort());
+});

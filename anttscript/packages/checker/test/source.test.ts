@@ -8,6 +8,19 @@ import { checkBehavior, rawStyles, parse, strip } from "../src/index.ts";
 const shop = resolve(import.meta.dirname, "../../../examples/shop/src");
 const run = (file: string, text: string) => ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext }, fileName: file }).outputText;
 
+test("a type with names nobody listed gets some", async () => {
+  const row = `import { ensures } from "anttscript"; export type Row = { id: string } & { [column: string]: string | number | null };\nexport function sorted(rows: readonly Row[], by: "a" | "b"): Row[] { ensures<Row[]>({ emptyLast: r => r.every((x, i) => i === 0 || r[i - 1]![by] !== null || x[by] === null) }); return `;
+  assert.equal((await given(`${row}[...rows].sort((x, y) => (x[by]! < y[by]! ? -1 : 1)); }`)).outcomes[0]!.status, "broken");
+  assert.equal((await given(`${row}[...rows.filter(r => r[by] !== null), ...rows.filter(r => r[by] === null)]; }`)).outcomes[0]!.status, "checked");
+});
+test("text and tenths that small values don't stand for are tried, and never for a number that counts", async () => {
+  const one = async (code: string) => (await given(`import { ensures, law } from "anttscript";\n${code}`)).outcomes[0]!.status;
+  assert.equal(await one(`law("kept", (s: string) => "x".replace("x", s) === s);`), "broken");
+  assert.equal(await one(`law("kept", (s: string) => "x".replace("x", () => s) === s);`), "checked");
+  assert.equal(await one(`export function steps(max: number, step: number): number { ensures<number>({ whole: r => step === 0 || max === 0 || Math.abs(r * step - max) > 1e-9 || Number.isInteger(r) }); return max / step; }`), "broken");
+  assert.equal(await one(`export function pick(list: readonly string[], index: number): string { ensures<string>({ real: r => index < 0 || index >= list.length || list.includes(r) }); return list[index] ?? ""; }`), "checked");
+});
+
 /** Writes a file, checks it and cleans up. */
 async function given(text: string) {
   mkdirSync(join(import.meta.dirname, "fixtures"), { recursive: true });

@@ -1,7 +1,7 @@
 // Puts one component on a page and uses it, in every short order of acts. The
 // page is jsdom, so this needs no browser and knows nothing about size, color
 // or touch. Some rules hold for every component, with nothing written.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,7 +9,7 @@ import * as esbuild from "esbuild";
 import ts from "ts-ast";
 import type { Life, LifeRule, Page, Person } from "anttscript";
 import type { Outcome } from "./behavior.ts";
-import { recorderPath } from "./paths.ts";
+import { recorderPath, workFolder } from "./paths.ts";
 import { lineOf, parse } from "./source.ts";
 
 export interface LifeResult { file: string; line: number; start: string; promise: string; status: "checked" | "broken" | "not checked"; runs: number; acts?: string[]; why?: string }
@@ -18,7 +18,7 @@ export const lifeRules: Readonly<Record<LifeRule, string>> = {
   errors: "nothing throws, and React reports no error", twice: "it calls the same things when React starts it twice", hidden: "hiding it and showing it again changes nothing",
   server: "a server and a browser draw the same first page", leftovers: "it leaves no listener or interval behind",
 };
-const DEPTH = 3, MAX_RUNS = 400;
+const DEPTH = 3, MAX_RUNS = 1_000;
 
 /** Which parts a contract has, read without running it. */
 export function contractParts(file: string): Map<string, number> {
@@ -34,7 +34,7 @@ export function contractParts(file: string): Map<string, number> {
 /** The project's own copy of a package, so that the component and this use the same React. */
 const need = (from: string, name: string): any => createRequire(join(dirname(from), "x.js"))(name);
 async function bundle(file: string): Promise<{ load(): Promise<any>; done(): void }> {
-  const dir = mkdtempSync(join(dirname(file), ".antt-")), empty = { contents: "export default new Proxy({}, { get: (_t, k) => (typeof k === 'string' && k !== '__esModule' ? k : undefined) });", loader: "js" as const };
+  const dir = workFolder(file), empty = { contents: "export default new Proxy({}, { get: (_t, k) => (typeof k === 'string' && k !== '__esModule' ? k : undefined) });", loader: "js" as const };
   const built = await esbuild.build({
     entryPoints: [file], bundle: true, format: "esm", platform: "node", target: "node22", write: false, logLevel: "silent", packages: "external", jsx: "automatic", jsxDev: false, conditions: ["development"], outfile: join(dir, "run.mjs"),
     loader: { ".svg": "text", ".png": "text", ".jpg": "text", ".gif": "text", ".webp": "text", ".woff2": "text" }, define: { "process.env.NODE_ENV": '"development"' },
@@ -71,6 +71,10 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
   const act: (f: () => unknown) => Promise<void> = React.act ?? need(file, "react-dom/test-utils").act;
 
   const made = await bundle(file);
+  // A promise that fails with nobody waiting belongs to the run it happened in, and must not end the check.
+  let lost: string[] = [];
+  const stray = (e: unknown) => { lost.push(`a promise failed and nothing handled it: ${(e as Error)?.message ?? e}`); };
+  process.on("unhandledRejection", stray);
   try {
     // One copy runs where there is no page, as it would on a server.
     const server = await made.load(), life = server.contract.life as Life<any>, out: LifeResult[] = [];
@@ -85,7 +89,9 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
       const once = async (path: string[], how: { strict?: boolean; hide?: boolean; hydrate?: boolean } = {}): Promise<{ done: boolean; log: Log; html: string } | null> => {
         runs++;
         const w = world(JSDOM), log: Log = [], errors: string[] = [], old = console.error;
-        console.error = (...a: unknown[]) => { errors.push(format(a)); };
+        lost = [];
+        // Answers that come between acts are fine. React only means that a test may have looked too soon.
+        console.error = (...a: unknown[]) => { const said = format(a); if (!/not wrapped in act\(|not configured to support act/.test(said)) errors.push(said); };
         let root: any, done = true, last = "";
         try {
           const view = (await made.load()).view, host = w.document.getElementById("root")!, wrap = (p: any, mode?: string) => {
@@ -97,7 +103,9 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
           const mode = how.hide && React.Activity ? "visible" : undefined, problem = (e: unknown) => errors.push((e as Error)?.message ?? String(e));
           if (how.hydrate) { host.innerHTML = html; await act(() => { root = ReactDOM.hydrateRoot(host, wrap(now), { onRecoverableError: problem, onUncaughtError: problem }); }); if (errors.length) { breaks(lifeRules.server, [], first(errors)); return null; } }
           else { root = ReactDOM.createRoot(host, { onUncaughtError: problem, onRecoverableError: problem }); await act(() => root.render(wrap(now, mode))); }
+          const settle = () => act(async () => { await new Promise(r => setImmediate(r)); });
           const look = (so: string[], hadFocus: { e: Element; name: string } | null) => {
+            errors.push(...lost.splice(0));
             for (const [k, why] of inspect(w.document, hadFocus)) breaks(lifeRules[k], so, why);
             if (errors.length) { breaks(lifeRules.errors, so, first(errors)); return false; }
             const page = pageOf(w.document);
@@ -105,6 +113,7 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
             for (const [k, rule] of Object.entries(life.calls ?? {})) if (rule(log) !== true) breaks(k, so, `it had called ${log.map(c => `${c.name}(${c.args.map(shown).join(", ").slice(0, 60)})`).join(", ") || "nothing"}`);
             return true;
           };
+          await settle();
           if (!look([], null)) return null;
           for (const [i, name] of path.entries()) {
             const what = life.acts![name]!, had = () => w.lastFocus() ?? null, so = path.slice(0, i + 1);
@@ -113,6 +122,7 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
               else { now = { ...now, ...watched(what.props, log) }; await act(() => root.render(wrap(now, mode))); }
             } catch (e) { if (e instanceof CantAct) { done = false; break; } errors.push((e as Error).message); }
             if (how.hide && React.Activity) { const before = host.innerHTML; await act(() => root.render(wrap(now, "hidden"))); await act(() => root.render(wrap(now, "visible"))); if (plain(host.innerHTML) !== plain(before)) breaks(lifeRules.hidden, so, `it was ${short(before)}, and came back as ${short(host.innerHTML)}`); }
+            await settle();
             if (!look(so, how.hide ? null : nameFocus(had()))) return null;
           }
           last = host.innerHTML;
@@ -124,29 +134,32 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
       };
       if (html) await once([], { hydrate: true });
       const names = Object.keys(life.acts ?? {});
-      let front: string[][] = [[]], all = true;
+      let front: string[][] = [[]], all = true, whole = 0, tried = 0, of = 0;
       for (let d = 0; d <= (names.length ? DEPTH : 0) && front.length; d++) {
         const next: string[][] = [];
+        tried = 0; of = front.length;
         for (const path of front) {
-          if (runs >= MAX_RUNS) { all = false; break; }
+          // Every order of two is always tried, however many acts there are.
+          if (runs >= MAX_RUNS && d > 2) { all = false; break; }
+          tried++;
           const r = await once(path);
           if (!r?.done) continue;
           if (d < 2) {
             const twice = await once(path, { strict: true });
-            const calls = (l: Log) => l.map(c => `${c.name}(${c.args.map(shown).join(", ")})`);
+            const calls = (l: Log) => l.filter(c => /^on[A-Z]/.test(c.name)).map(c => `${c.name}(${c.args.map(shown).join(", ")})`);
             if (twice && calls(twice.log).join("\n") !== calls(r.log).join("\n")) breaks(lifeRules.twice, path, `in StrictMode it calls ${calls(twice.log).join(", ").slice(0, 160) || "nothing"}. Without it, it calls ${calls(r.log).join(", ").slice(0, 160) || "nothing"}`);
             else if (twice && plain(twice.html) !== plain(r.html)) breaks(lifeRules.twice, path, `in StrictMode the page is ${short(twice.html)}. Without it, it is ${short(r.html)}`);
             await once(path.length ? path : [], { hide: true });
           }
           for (const n of names) next.push([...path, n]);
         }
+        if (all) whole = d;
         front = next;
       }
-      const depth = names.length ? DEPTH : 0;
-      for (const p of promises) { const b = bad.get(p); out.push({ file, line, start, promise: p, status: b ? "broken" : "checked", runs, ...(b ? { acts: b.acts, why: b.why } : all ? {} : { why: `stopped after ${runs} runs, before every order of ${depth} acts` }) }); }
+      for (const p of promises) { const b = bad.get(p); out.push({ file, line, start, promise: p, status: b ? "broken" : "checked", runs, ...(b ? { acts: b.acts, why: b.why } : all ? {} : { why: `every order of ${whole} acts was tried, and ${tried.toLocaleString("en-US")} of the ${of.toLocaleString("en-US")} orders of ${whole + 1}. With fewer acts in one contract, all of them fit` }) }); }
     }
     return out;
-  } finally { made.done(); }
+  } finally { process.off("unhandledRejection", stray); made.done(); }
 }
 
 class CantAct extends Error {}
@@ -155,8 +168,8 @@ const format = (a: unknown[]) => { let i = 1; const s = String(a[0] instanceof E
 const plain = (h: string) => h.replace(/ style="[^"]*"/g, "").replace(/[«_:]?r[\w]+[»_:]/g, "id");
 const short = (h: string) => (h.length > 200 ? `${h.slice(0, 200)}…` : h || "empty");
 const silent = (p: any) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "function" && /^on[A-Z]/.test(k) ? () => undefined : v]));
-/** Functions named on… are noted each time they are called. */
-const watched = (p: any, log: Log) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "function" && /^on[A-Z]/.test(k) ? (...args: unknown[]) => { log.push({ name: k, args }); return (v as (...a: unknown[]) => unknown)(...args); } : v]));
+/** Every function in the props is noted each time it is called. */
+const watched = (p: any, log: Log) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "function" ? (...args: unknown[]) => { log.push({ name: k, args }); return (v as (...a: unknown[]) => unknown)(...args); } : v]));
 
 /** A page of its own, with a clock that only moves when it is told to. */
 function world(JSDOM: any) {
@@ -213,7 +226,7 @@ export function findParts(d: Document, part: string): Element[] {
 const nameFocus = (a: Element | null): { e: Element; name: string } | null => (a ? { e: a, name: a.getAttribute("data-part") ?? (named(a).slice(0, 40) || a.tagName.toLowerCase()) } : null);
 const pageOf = (d: Document): Page => {
   const one = (p: string) => findParts(d, p)[0];
-  return { has: p => !!one(p), count: p => findParts(d, p).length, text: p => one(p)?.textContent ?? "", value: p => String((one(p) as HTMLInputElement | undefined)?.value ?? ""), attr: (p, n) => one(p)?.getAttribute(n) ?? null, focused: p => { const e = one(p), a = d.activeElement; return !!e && !!a && (e === a || e.contains(a)); } };
+  return { has: p => !!one(p), count: p => findParts(d, p).length, text: p => one(p)?.textContent ?? "", texts: p => findParts(d, p).map(e => e.textContent ?? ""), checked: p => { const e = one(p) as HTMLInputElement | undefined, said = e?.getAttribute("aria-checked"); return e?.indeterminate || said === "mixed" ? "mixed" : e?.checked === true || said === "true"; }, disabled: p => { const e = one(p); return !!e && (e.matches(":disabled") || e.getAttribute("aria-disabled") === "true"); }, value: p => String((one(p) as HTMLInputElement | undefined)?.value ?? ""), attr: (p, n) => one(p)?.getAttribute(n) ?? null, focused: p => { const e = one(p), a = d.activeElement; return !!e && !!a && (e === a || e.contains(a)); } };
 };
 function personOf(w: World): Person {
   const d = w.document, win = w.window, at = (p: string) => { const e = findParts(d, p)[0] as HTMLElement | undefined; if (!e) throw new CantAct(p); return e; };
@@ -224,9 +237,10 @@ function personOf(w: World): Person {
   return {
     press(p) { const e = at(p); if (off(e)) throw new CantAct(p); mouse(e, "pointerdown"); if (mouse(e, "mousedown")) { const f = focusable(e); if (f) f.focus(); else (d.activeElement as HTMLElement | null)?.blur?.(); } mouse(e, "pointerup"); mouse(e, "mouseup"); if (e.isConnected) mouse(e, "click"); },
     type(p, text) { const e = at(p) as HTMLInputElement; if (off(e) || e.readOnly) throw new CantAct(p); e.focus(); setText(e, ""); for (const c of text) setText(e, e.value + c); },
+    paste(p, text) { const e = at(p) as HTMLInputElement; if (off(e) || e.readOnly) throw new CantAct(p); e.focus(); const E = win.ClipboardEvent ?? win.Event, paste = new E("paste", { bubbles: true, cancelable: true }); Object.defineProperty(paste, "clipboardData", { value: { getData: () => text, types: ["text/plain"], files: [], items: [] } }); if (e.dispatchEvent(paste)) setText(e, e.value + text); },
     key(key, how = {}) {
       const e = (d.activeElement ?? d.body) as HTMLElement, code = key === " " ? "Space" : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key;
-      const send = (type: string) => e.dispatchEvent(new win.KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, composed: true, shiftKey: !!how.shift, ctrlKey: !!how.ctrl, altKey: !!how.alt, metaKey: !!how.meta, isComposing: !!how.composing }));
+      const send = (type: string) => e.dispatchEvent(new win.KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, composed: true, shiftKey: !!how.shift, ctrlKey: !!how.ctrl, altKey: !!how.alt, metaKey: !!how.meta, isComposing: !!how.composing, repeat: !!how.held, ...(how.composing ? { keyCode: 229 } : {}) }));
       const go = send("keydown");
       if (go && key === "Tab") { const all = [...d.querySelectorAll<HTMLElement>("button,a[href],input,textarea,select,summary,[tabindex],[contenteditable]")].filter(x => x.tabIndex >= 0 && !off(x)), i = all.indexOf(e); (all[(i + (how.shift ? -1 : 1) + all.length) % all.length] ?? d.body).focus(); }
       if (go && key === "Enter" && !how.composing) { if (/^(BUTTON|A|SUMMARY)$/.test(e.tagName)) e.click(); else if (e.tagName === "INPUT") (e as HTMLInputElement).form?.requestSubmit(); }
@@ -245,10 +259,12 @@ function* inspect(d: Document, hadFocus: { e: Element; name: string } | null): I
   const twice = [...seen].find(([, n]) => n > 1);
   if (twice) yield ["ids", `${twice[1]} elements have the id "${twice[0]}"`];
   for (const a of ["aria-labelledby", "aria-describedby", "aria-activedescendant", "aria-errormessage"]) for (const e of d.querySelectorAll(`[${a}]`)) for (const id of e.getAttribute(a)!.split(/\s+/).filter(Boolean)) if (!d.getElementById(id)) { yield ["references", `${a} names "${id}", and nothing on the page has that id`]; return; }
+  const now = d.activeElement;
+  if (now && now !== d.body && now.matches(":disabled")) yield ["focus", `"${nameFocus(now)!.name}" has the focus and is now disabled, so no key does anything. Someone using a keyboard is stuck`];
   if (hadFocus && !hadFocus.e.isConnected && (!d.activeElement || d.activeElement === d.body)) yield ["focus", `"${hadFocus.name}" had the focus, and now nothing does. Someone using a keyboard starts again at the top`];
 }
 /** The same results as every other promise, for the report. */
 export const lifeOutcomes = (r: LifeResult[]): Outcome[] => r.map(x => ({
   file: x.file, line: x.line, promise: x.promise, about: `${basename(x.file).replace(/\.contract\.tsx?$/, "")}${x.start ? ` from "${x.start}"` : ""}`,
-  status: x.status, cases: x.runs, all: x.status === "checked" && !x.why, ...(x.why ? { why: `${x.acts ? `after ${x.acts.join(", ") || "it is first drawn"}: ` : ""}${x.why}` } : {}),
+  status: x.status, cases: x.runs, all: !(x.status === "checked" && x.why), ...(x.why ? { why: `${x.acts ? `after ${x.acts.join(", ") || "it is first drawn"}: ` : ""}${x.why}` } : {}),
 }));

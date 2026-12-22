@@ -1,12 +1,12 @@
 // Runs the promises about functions and data on many small inputs, and replays
 // every short run of events. These are tests of real code. They find bugs and
 // don't prove there are none.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
 import * as esbuild from "esbuild";
-import { recorderPath, typesPath } from "./paths.ts";
+import { recorderPath, typesPath, workFolder } from "./paths.ts";
 import ts from "ts-ast";
 import { functionName, imported, instrument, isAsync, lineOf, lint, parse, promiseCall, topLevel } from "./source.ts";
 import type { Problem } from "./source.ts";
@@ -33,17 +33,26 @@ export interface BehaviorReport { outcomes: Outcome[]; problems: Problem[]; assu
 
 const CAP = 20_000, CANCEL_CAP = 2_000, DEPTH = 5, MAX_STATES = 4_000;
 
+/** Short names for folders, such as `@/`, from each tsconfig that the files are under. */
+function shortNames(files: string[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {}, configs = new Set([...new Set(files.map(f => dirname(f)))].map(d => ts.findConfigFile(d, ts.sys.fileExists)).filter(c => c !== undefined));
+  for (const at of configs) {
+    const { options } = ts.parseJsonConfigFileContent({ ...ts.readConfigFile(at, ts.sys.readFile).config, include: [], files: [] }, ts.sys, dirname(at)), base = (options["pathsBasePath"] as string | undefined) ?? options.baseUrl ?? dirname(at);
+    for (const [k, v] of Object.entries(options.paths ?? {})) (out[k] ??= []).push(...v.map(p => resolve(base, p)));
+  }
+  return out;
+}
+
 export function program(files: string[]): ts.Program {
   return ts.createProgram(files, {
     strict: true, noEmit: true, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
     lib: ["lib.esnext.d.ts", "lib.dom.d.ts"], jsx: ts.JsxEmit.ReactJSX, allowImportingTsExtensions: true, skipLibCheck: true, types: [],
-    paths: { anttscript: [typesPath] },
+    paths: { ...shortNames(files), anttscript: [typesPath] },
   });
 }
 
 async function load(file: string, prog: ts.Program): Promise<Record<string, any>> {
-  // Next to the file, so its own imports still resolve.
-  const dir = mkdtempSync(join(dirname(file), ".antt-"));
+  const dir = workFolder(file);
   try {
     const out = join(dir, "run.mjs");
     const built = await esbuild.build({
@@ -178,10 +187,24 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
   const open = (f: Fn) => f.parameters.some(p => /=>|\bT\b/.test(checker.typeToString(checker.getTypeAtLocation(p), undefined, ts.TypeFormatFlags.InTypeAlias | ts.TypeFormatFlags.NoTruncation)) || hasFunction(checker.getTypeAtLocation(p)));
   const hasFunction = (t: ts.Type, depth = 0): boolean => depth < 4 && (t.getCallSignatures().length > 0 || !!(t.flags & ts.TypeFlags.TypeParameter) || (t.isUnion() ? t.types.some(x => hasFunction(x, depth + 1)) : !!(t.flags & ts.TypeFlags.Object) && !checker.isArrayType(t) && t.symbol?.name !== "AbortSignal" && checker.getPropertiesOfType(t).some(p => { const d = p.valueDeclaration; return !!d && !/lib\.[\w.]+\.d\.ts$/.test(d.getSourceFile().fileName) && hasFunction(checker.getTypeOfSymbolAtLocation(p, sf), depth + 1); })));
 
+  /** A number that picks or counts items is whole, even where nobody wrote that down. */
+  const counts = (f: Fn, name: string): boolean => /^(i|j|k|n|index|count|page|row|col|column|at|from|to)$/.test(name)
+    || new RegExp(String.raw`\[\s*${name}\s*[\]+-]|\b${name}\s*(<=?|>=?|===)\s*[\w.?!]+\.length\b|\.(slice|splice|at|with|toSpliced|repeat)\([^)]*\b${name}\b`).test(f.getText(sf));
+  /** Text and numbers that small ones don't stand for: `$&` in a replacement, a letter that takes four units, and tenths that don't add up. */
+  const oddOnes = (f: Fn, v: Values): unknown[][] => {
+    const flags = f.parameters.map(p => checker.getTypeAtLocation(p).flags), firsts = [...new Set([0, 1, 2, 3, 4].map(k => Math.min(v.size - 1, Math.floor((v.size * k) / 4))))].map(k => { const a = v.at(k); return Array.isArray(a) ? a : null; }).filter(a => a !== null), out: unknown[][] = [];
+    for (const from of firsts) {
+      for (const [k, t] of flags.entries()) if (t & ts.TypeFlags.String) for (const s of ["$&", "👍🏽 ok"]) out.push(from.map((x, i) => (i === k ? s : x)));
+      const nums = flags.flatMap((t, k) => (t & ts.TypeFlags.Number && !counts(f, f.parameters[k]!.name.getText(sf)) ? [k] : [])).slice(0, 3), few = [0, 1, 0.1, 0.3, 0.7];
+      for (let i = 0; i < (nums.length ? few.length ** nums.length : 0); i++) { const a = [...from]; nums.forEach((k, n) => { a[k] = few[Math.floor(i / few.length ** n) % few.length]; }); if (nums.some(k => !Number.isInteger(a[k]))) out.push(a); }
+    }
+    return out;
+  };
+
   type Base = Pick<Outcome, "file" | "line" | "promise" | "about">;
   type Bad = { why: string; result?: unknown } | null | "skip";
   /** Runs `one` on each case and keeps the smallest failure. */
-  async function sweep(v: Values, base: Base, one: (args: any[], again: () => any[]) => Bad | Promise<Bad>, cap = CAP, open = false): Promise<Outcome> {
+  async function sweep(v: Values, base: Base, one: (args: any[], again: () => any[]) => Bad | Promise<Bad>, cap = CAP, open = false, odd: unknown[][] = []): Promise<Outcome> {
     let cases = 0, best: Outcome["example"] | undefined, why = "", wrong = 0;
     for (const i of positions(v.size, cap)) {
       const args = v.at(i);
@@ -192,6 +215,12 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
       cases++;
       if (bad && (!best || size(args) < size(best.input))) { best = { input: args, result: bad.result }; why = bad.why; }
       if (bad && ++wrong >= 200) break;
+    }
+    if (!best) for (const args of odd) {
+      const bad = await one(structuredClone(args), () => structuredClone(args));
+      if (bad === "skip") continue;
+      cases++;
+      if (bad) { best = { input: args, result: bad.result }; why = bad.why; break; }
     }
     const all = v.size <= cap && !open && !v.sampled;
     if (best) return { ...base, status: "broken", cases, all, why, example: best };
@@ -265,7 +294,7 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
       }
       return null;
     };
-    await guarded(base, () => sweep(argsOf(f), base, stops ? withCancel : once, stops ? CANCEL_CAP : CAP, open(f)));
+    await guarded(base, () => { const v = argsOf(f); return sweep(v, base, stops ? withCancel : once, stops ? CANCEL_CAP : CAP, open(f), open(f) ? [] : oddOnes(f, v)); });
   }
 
   // Promises that stand on their own
@@ -273,7 +302,7 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
   const safely = (one: () => Bad): Bad => { reset(""); try { return one(); } catch (e: any) { return e instanceof mod.__antt_RequiresBroken || e instanceof mod.__antt_Assumed ? "skip" : { why: `it threw ${e?.message ?? e}` }; } };
   for (const [i, l] of loose("law").entries()) {
     const rule = rec.laws[i]!.rule, arrow = l.call.arguments[1] as Fn, base = { file, line: l.line, promise: l.name, about: "law" };
-    await guarded(base, () => sweep(argsOf(arrow), base, args => safely(() => (rule(...freeze(args)) === true ? null : { why: "it is false for this case" })), CAP, open(arrow)));
+    await guarded(base, () => sweep(argsOf(arrow), base, args => safely(() => (rule(...freeze(args)) === true ? null : { why: "it is false for this case" })), CAP, open(arrow), open(arrow) ? [] : oddOnes(arrow, argsOf(arrow))));
   }
   const several = (l: { type: ts.TypeNode | undefined }, n: number) => { const v = values(checker.getTypeFromTypeNode(l.type!), l.type!); return join2(Array.from({ length: n }, () => v)); };
   for (const [i, l] of loose("order").entries()) {

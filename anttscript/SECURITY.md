@@ -1,0 +1,33 @@
+# Security
+
+## What runs your code
+
+| Command | Runs the project's code? |
+| --- | --- |
+| `antt rules`, `antt init`, `antt rules --list` | No. They read files |
+| The ESLint plugin | No. It reads files, and shows what the last check found |
+| `antt quick`, the Vite plugin | Yes, for files that import `anttscript`, with what those import |
+| `antt check` | Yes, those files, and each component that has a contract |
+| `antt look` | Yes, in Chromium |
+
+Code that is checked runs in Node with your rights, as it does in any test runner. It can read files and use the network. **So don't run `antt check` on code you wouldn't run the tests of.** For a pull request from someone else, use a job with a read-only token and no secrets, as [`ci/anttscript.yml`](ci/anttscript.yml) does.
+
+In Chromium, pages can't reach the network: every request that isn't for the page itself is refused.
+
+## What it writes
+
+- `antt init` writes `antt.config.json`, `antt.baseline.json`, a script in `package.json`, a line in `.gitignore` and `.claude/skills/anttscript/SKILL.md`. `--dry-run` lists them first.
+- Checks write only to `.antt/` at the top of a package.
+- Nothing is sent anywhere. There is no telemetry.
+
+## Text it didn't write
+
+Names, reasons and page text from the code are shown in reports. They are escaped in HTML and in comments, and never followed as instructions. An agent that reads a report should treat them the same way.
+
+## The demo
+
+The demo can call an AI service. It reads the key from an environment variable, on the server only, and never writes it down.
+
+## Reporting a problem
+
+Open an issue that says there is a security problem, without the details, and ask for a private way to send them.

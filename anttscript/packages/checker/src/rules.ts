@@ -74,7 +74,7 @@ const valueOf = (a: ts.JsxAttribute | undefined): ts.Expression | undefined => (
 const tagOf = (el: ts.JsxOpeningLikeElement) => el.tagName.getText();
 const elements = (n: ts.Node): ts.JsxOpeningLikeElement[] => { const out: ts.JsxOpeningLikeElement[] = []; each(n, x => { if (ts.isJsxOpeningElement(x) || ts.isJsxSelfClosingElement(x)) out.push(x); }); return out; };
 
-function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): Finding[] {
+function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean, touch: { set(file: string, text: string): boolean }): Finding[] {
   const out: Finding[] = [];
   const say = (rule: string, n: ts.Node, message: string) => { const line = lineOf(sf, n); if (!out.some(f => f.rule === rule && f.line === line)) out.push({ file: sf.fileName, line, rule, message }); };
   const declared = (n: ts.Node): ts.Declaration | undefined => {
@@ -138,7 +138,7 @@ function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): 
     if (same.length && r.capture !== "?" && same.every(a => a.capture !== "?" && a.capture !== r.capture)) say("listener-removed", r.n, `it was added with capture ${same[0]!.capture} and is removed with ${r.capture}, so it stays`);
   }
   if (some(sf, n => ts.isCallExpression(n) && called(n) === "setPointerCapture") && !says(sf, /touch-?action/i)) each(sf, n => {
-    if (ts.isCallExpression(n) && called(n) === "setPointerCapture" && some(sf, x => ts.isJsxAttribute(x) && /^onPointerMove/.test(x.name.getText()))) say("drag-by-touch", n, "nothing in this file sets touch-action, so a touch browser takes the drag as scrolling");
+    if (ts.isCallExpression(n) && called(n) === "setPointerCapture" && some(sf, x => ts.isJsxAttribute(x) && /^onPointerMove/.test(x.name.getText()))) { if (!touch.set(sf.fileName, sf.text)) say("drag-by-touch", n, "nothing sets touch-action for it, so a touch browser takes the drag as scrolling"); }
   });
 
   // Markup
@@ -163,7 +163,7 @@ function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): 
     if (/^[a-z]/.test(tag) && a.get("data-disabled") && !a.get("disabled") && !a.get("aria-disabled") && !a.spread && (role || a.get("tabIndex") || a.get("onClick") || /^(button|input|select|textarea|a)$/.test(tag))) say("disabled-is-announced", el, "it looks disabled, and a screen reader isn't told");
     if (/^(input|textarea)$/.test(tag)) {
       const f = fnOf(valueOf(a.get("onKeyDown"))), type = valueOf(a.get("type"));
-      if (f && says(f, /["'`]Enter["'`]/) && !says(sf, /isComposing|\b229\b|onComposition/) && !(type && ts.isStringLiteralLike(type) && /^(checkbox|radio|number|range|file|button|submit|color|date|time)$/.test(type.text))) say("enter-while-composing", el, "Enter also picks a word in Japanese, Chinese or Korean. Ask event.nativeEvent.isComposing first");
+      if (f && says(f, /["'`]Enter["'`]/) && !says(f, /compos|\b229\b/i) && !says(sf, /onComposition/) && !(type && ts.isStringLiteralLike(type) && /^(checkbox|radio|number|range|file|button|submit|color|date|time)$/.test(type.text))) say("enter-while-composing", el, "Enter also picks a word in Japanese, Chinese or Korean. Ask event.nativeEvent.isComposing first");
     }
   }
   each(sf, n => {
@@ -250,7 +250,14 @@ function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): 
     }
     if (deps?.length && !/ignore|cancel|abort|active|mounted|alive|stale|latest|current|signal|disposed|unmount|requestId|isLast/i.test(text)) {
       let waited: ts.Node | undefined;
+      // What is asked for has to depend on something that changes, or an old answer is as good as a new one.
+      const names = deps.map(d => leftmost(d).getText(sf)), asks = (c: ts.CallExpression): boolean => {
+        for (let p: ts.Node = c; p !== f && p; p = p.parent) if (ts.isCallExpression(p) && ts.isPropertyAccessExpression(p.expression) && p.expression.name.text === "then" && some(p.expression.expression, y => ts.isIdentifier(y) && names.includes(y.text))) return true;
+        return false;
+      };
       each(f.body, x => {
+        // `search(text).then(setResults)` hands the answer straight on.
+        if (!waited && ts.isCallExpression(x) && called(x) === "then" && x.arguments[0] && ts.isIdentifier(bare(x.arguments[0])) && /^set[A-Z]/.test(bare(x.arguments[0]).getText(sf)) && asks(x)) waited = x.arguments[0];
         if (waited || !ts.isCallExpression(x) || !isSetter(x) || /^(true|false|null|undefined)?$/.test(x.arguments[0]?.getText(sf) ?? "")) return;
         for (let p: ts.Node = x.parent, c: ts.Node = x; p && c !== f; c = p, p = p.parent) {
           if (ts.isCatchClause(p) || (ts.isTryStatement(p) && p.finallyBlock === c)) return;
@@ -280,7 +287,7 @@ function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): 
       return ts.isCallExpression(i) && /^use(State|Reducer)$/.test(called(i)) && ts.isArrayBindingPattern(d.parent) && d.parent.elements[0] === d;
     };
     if (f.body) each(f.body, x => {
-      if (ts.isCallExpression(x) && ts.isPropertyAccessExpression(x.expression) && /^(sort|reverse|splice|push|pop|shift|unshift|copyWithin)$/.test(x.expression.name.text) && given(x.expression.expression) && !routerLike(x.expression.expression)) say("input-not-changed", x, `${x.expression.name.text} changes ${x.expression.expression.getText(sf)} itself, which others share. Copy it first`);
+      if (ts.isCallExpression(x) && ts.isPropertyAccessExpression(x.expression) && /^(sort|reverse|splice|push|pop|shift|unshift|copyWithin)$/.test(x.expression.name.text) && given(x.expression.expression) && !replaced(x.expression.expression, f.body!) && !routerLike(x.expression.expression)) say("input-not-changed", x, `${x.expression.name.text} changes ${x.expression.expression.getText(sf)} itself, which others share. Copy it first`);
       if (ts.isBinaryExpression(x) && x.operatorToken.kind === ts.SyntaxKind.BarBarToken && ts.isNumericLiteral(x.right) && Number(x.right.text) !== 0 && given(x.left)) {
         const t = checker.getTypeAtLocation(x.left), parts = t.isUnion() ? t.types : [t];
         if (parts.some(q => q.flags & ts.TypeFlags.Number)) say("zero-is-a-value", x, `when ${x.left.getText(sf)} is 0, this gives ${x.right.text}. Write ?? instead of ||`);
@@ -291,7 +298,7 @@ function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): 
   // The first render
   if (server) {
     const seen = new Set<Fn>();
-    const tells = /\b(mounted|hydrated|isClient|isBrowser|hasMounted|isMounted|isHydrated|ready|open|isOpen|visible|present|dragging|isDragging)\b/i;
+    const tells = /\b(is_?ssr|isServer|mounted|hydrated|isClient|isBrowser|hasMounted|isMounted|isHydrated|ready|open|isOpen|visible|present|dragging|isDragging)\b/i;
     const look = (x: ts.Node, report: (n: ts.Node, what: string) => void): void => {
       if (ts.isTypeNode(x)) return;
       if (isFn(x)) {
@@ -329,6 +336,8 @@ function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): 
   }
   /** `if (done.current) return` means it to run once, however often it starts. */
   function onlyOnce(f: Fn, flag: string, set: string): boolean {
+    const inside = (y: ts.Node): boolean => y !== f && ((ts.isIfStatement(y) && y.expression.getText(sf).replace(/\s/g, "").split("&&").includes(set === "true" ? `!${flag}.current` : `${flag}.current`) && !y.elseStatement) || (!!y.parent && inside(y.parent)));
+    if (some(f, y => ts.isBinaryExpression(y) && y.left.getText(sf) === `${flag}.current` && y.right.getText(sf) === set && inside(y))) return true;
     return some(f, y => ts.isIfStatement(y) && y.expression.getText(sf).replace(/\s/g, "").split("||").includes(set === "true" ? `${flag}.current` : `!${flag}.current`) && /^\{?\s*return\s*;?\s*\}?$/.test(y.thenStatement.getText(sf)));
   }
   /** A date matters once it is drawn. A year is the same on both sides, but for one night. */
@@ -340,6 +349,11 @@ function readFile(sf: ts.SourceFile, checker: ts.TypeChecker, server: boolean): 
       return !ts.isJsxAttribute(p.parent) || /^[a-z]/.test(tagOf(p.parent.parent.parent));
     }
     return false;
+  }
+  /** `list = list.filter(…)` gives the name a list of its own. */
+  function replaced(e: ts.Node, body: ts.Node): boolean {
+    const name = bare(e).getText(sf);
+    return some(body, y => ts.isBinaryExpression(y) && y.operatorToken.kind === ts.SyntaxKind.EqualsToken && y.left.getText(sf) === name && y.pos < e.pos);
   }
   function routerLike(e: ts.Node): boolean { return /^(router|history|navigation|navigate|stack)$/i.test(bare(e).getText(sf)); }
 }
@@ -369,17 +383,31 @@ function prefixes(text: string): string[] {
 }
 
 const drawsFirst = /\bhydrateRoot\s*\(|renderToPipeable|renderToReadable|HydratedRouter|^\s*["']use client["'];?\s*$|\bHydrat(ed|ion)Boundary|getServerSideProps|from ["']next\//m;
+/** The folder of the package that a folder is in. */
+function homes(): (dir: string) => string {
+  const known = new Map<string, string>(), home = (dir: string): string => {
+    let h = known.get(dir);
+    if (h === undefined) known.set(dir, h = existsSync(join(dir, "package.json")) || dirname(dir) === dir ? dir : home(dirname(dir)));
+    return h;
+  };
+  return home;
+}
 /** Whether a server draws the first page can differ between the apps of one project. A package that starts no app goes by the whole project. */
 function byPackage(texts: Map<string, string>, told: boolean | undefined, whole: boolean): (file: string) => boolean {
   if (told !== undefined || !whole) return () => told ?? false;
-  const homes = new Map<string, string>(), home = (dir: string): string => {
-    let h = homes.get(dir);
-    if (h === undefined) homes.set(dir, h = existsSync(join(dir, "package.json")) || dirname(dir) === dir ? dir : home(dirname(dir)));
-    return h;
-  };
+  const home = homes();
   const seen = new Map<string, { server: boolean; app: boolean }>();
   for (const [f, t] of texts) { const h = home(dirname(f)), s = seen.get(h) ?? { server: false, app: false }; s.server ||= drawsFirst.test(t); s.app ||= /\bcreateRoot\s*\(/.test(t); seen.set(h, s); }
   return f => { const s = seen.get(home(dirname(f)))!; return s.server || !s.app; };
+}
+/** Whether a stylesheet sets `touch-action` for a class that a file uses, or for the whole page. */
+function touches(styles: { file: string; text: string }[]): { set(file: string, text: string): boolean } {
+  const names = new Set<string>(), pages = new Set<string>(), home = homes();
+  for (const s of styles) for (const m of s.text.matchAll(/([^{}]*)\{[^{}]*\btouch-action\s*:(?!\s*(?:auto|manipulation))/g)) {
+    if (/(^|[\s,])(:root|html|body|\*)\s*(,|$)/.test(m[1]!)) pages.add(home(dirname(s.file)));
+    for (const c of m[1]!.matchAll(/\.([\w-]+)/g)) names.add(c[1]!);
+  }
+  return { set: (file, text) => pages.has(home(dirname(file))) || [...text.matchAll(/[\w-]{3,}/g)].some(m => names.has(m[0])) };
 }
 const ignore = /antt-ignore\s+([\w-]+)\s*:\s*(\S[^*\n]*)/;
 export interface RuleOptions { server?: boolean; only?: readonly string[]; off?: readonly string[];
@@ -391,8 +419,8 @@ export function checkRules(files: string[], options: RuleOptions = {}): RulesRep
   const prog = reading(code, options.unsaved), checker = prog.getTypeChecker(), texts = new Map<string, string>(styles.map(s => [s.file, s.text]));
   const sources = code.map(f => prog.getSourceFile(f)).filter(s => s !== undefined);
   for (const s of sources) texts.set(s.fileName, s.text);
-  const all = [...texts.values()].join("\n"), server = options.server ?? drawsFirst.test(all), drawing = byPackage(texts, options.server, server);
-  const found = [...sources.flatMap(s => readFile(s, checker, drawing(s.fileName))), ...variables(styles, all)].filter(f => (!options.only || options.only.includes(f.rule)) && !options.off?.includes(f.rule));
+  const all = [...texts.values()].join("\n"), server = options.server ?? drawsFirst.test(all), drawing = byPackage(texts, options.server, server), touch = touches(styles);
+  const found = [...sources.flatMap(s => readFile(s, checker, drawing(s.fileName), touch)), ...variables(styles, all)].filter(f => (!options.only || options.only.includes(f.rule)) && !options.off?.includes(f.rule));
   const report: RulesReport = { findings: [], setAside: [], files: sources.length + styles.length, server };
   for (const f of found.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
     const lines = texts.get(f.file)!.split("\n"), m = [lines[f.line - 1], lines[f.line - 2]].map(l => ignore.exec(l ?? "")).find(m => m?.[1] === f.rule);

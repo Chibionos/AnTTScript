@@ -35,8 +35,8 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 | [`ensures`](GUIDE.md#ensures) | [`drag`](examples/constructs/src/drag.ts) | Dragging an item onto another one makes the other one vanish. | Proved for every input. Checked on 282 cases, a sample |
 | [Named clauses](GUIDE.md#named-clauses) | [`gallery`](examples/shop/src/gallery.ts) | Deleting a photo leaves the wrong one selected. The report names the rule that broke. | Proved for every input. Checked on 384 cases |
 | [`#[total]`](GUIDE.md#total) | [`saved-theme`](examples/constructs/src/saved-theme.ts) | A saved setting that isn't JSON leaves the page blank. | Checked on 4 cases |
-| [`total_if`](GUIDE.md#total_if) | [`chart-axis`](examples/constructs/src/chart-axis.ts) | A chart with small steps freezes the tab. | Checked on 25 cases |
-| [`#[never_panics]`, `panics_only_if`](GUIDE.md#never_panics-panics_only_if) | [`price-label`](examples/constructs/src/price-label.ts) | A free item crashes the page. | Checked on 5 cases |
+| [`total_if`](GUIDE.md#total_if) | [`chart-axis`](examples/constructs/src/chart-axis.ts) | A chart with small steps freezes the tab. | Checked on 130 cases |
+| [`#[never_panics]`, `panics_only_if`](GUIDE.md#never_panics-panics_only_if) | [`price-label`](examples/constructs/src/price-label.ts) | A free item crashes the page. | Checked on 20 cases |
 | [`x.old`, `x.new` for a `&mut`](GUIDE.md#xold-xnew-for-a-mut) | [`select-all`](examples/constructs/src/select-all.ts) | "Select all" flips each row, so ticked ones get unticked. | Checked on 259 cases |
 | [Snapshots, `Seen`](GUIDE.md#snapshots-seen) | [`select-all`](examples/constructs/src/select-all.ts) | The same one: a promise needs the count from before the change. | Checked on 259 cases |
 | [Ghost parameters](GUIDE.md#ghost-parameters) |  |  | Not available |
@@ -86,7 +86,7 @@ You need Node 22.18 or newer. The demo works with no AI. To let Claude build the
 | [Division](GUIDE.md#division) | [`progress`](examples/constructs/src/progress.ts) | An upload with no files shows "NaN%". | Proved for every input. Checked on 10 cases |
 | [List bounds](GUIDE.md#list-bounds) | [`carousel`](examples/constructs/src/carousel.ts) | Next on the last slide shows "undefined". | Proved for every input. Checked on 102 cases |
 | [Casts](GUIDE.md#casts) | [`sort-menu`](examples/constructs/src/sort-menu.ts) | An old link says sort=popular, a cast lets it in, and the list comes up empty. | Checked by reading the code |
-| [NaN, `MaybeNan`](GUIDE.md#nan-maybenan) | [`quantity`](examples/constructs/src/quantity.ts) | An empty quantity box makes the total "$NaN". | Checked on 6 cases |
+| [NaN, `MaybeNan`](GUIDE.md#nan-maybenan) | [`quantity`](examples/constructs/src/quantity.ts) | An empty quantity box makes the total "$NaN". | Checked on 16 cases |
 | [Shifts](GUIDE.md#shifts) |  |  | Part of the tools |
 | [SIMD](GUIDE.md#simd) |  |  | Not available |
 
@@ -172,6 +172,8 @@ import antt from "anttscript-checker/eslint";
 export default [antt.configs.recommended];
 ```
 
+[`ci/for-your-project.yml`](ci/for-your-project.yml) is a GitHub workflow to copy into your project.
+
 For Next.js and other builds, put `antt quick && ` before the build command. It does the same checks and stops on the same things.
 
 ## Writing promises
@@ -236,11 +238,13 @@ For layouts, `packages/prover` also proves that a generated checkout fits for ev
 
 ## Real bugs
 
-We took 40 bug fixes from Excalidraw, Mantine, React Select and Radix Primitives, by a rule set before reading them. In small copies, promises catch 13. We knew each bug when we wrote its promise, so this shows what the tool can find, not what people would have caught. [All 40, with the ones it misses](examples/real-bugs/README.md).
+**On 40 bugs from projects it hadn't seen, promises catch 9, and the built-in rules none.** [How that was measured, with false alarms, time and what the agent skill gave](EVIDENCE.md).
+
+Before that, we took 40 bug fixes from Excalidraw, Mantine, React Select and Radix Primitives, by a rule set before reading them. In small copies, promises catch 13. We knew each bug when we wrote its promise, so this shows what the tool can find, not what people would have caught. [All 40, with the ones it misses](examples/real-bugs/README.md).
 
 ## Pull requests
 
-[`anttscript.yml`](ci/anttscript.yml) runs on each pull request once you copy it into place with `cp anttscript/ci/*.yml .github/workflows/`. It draws every look from the merge base and from the new commit, in one job and one browser, and posts one comment with the pictures, the exact tokens, the widths and the promises.
+[`anttscript.yml`](ci/anttscript.yml) runs on each pull request once you copy it into place with `cp anttscript/ci/anttscript*.yml .github/workflows/`. It draws every look from the merge base and from the new commit, in one job and one browser, and posts one comment with the pictures, the exact tokens, the widths and the promises.
 
 - **Any difference waits for a person.** The `AnTTScript` status stays pending until someone who didn't write the change approves that exact commit. Bots never count, and neither do accounts listed in the `ANTT_AGENTS` repository variable. Make the status required in branch protection.
 - **No pile of pictures.** They sit in one commit on a branch like `antt/pr-12`, replaced each time and deleted when the pull request closes.
@@ -281,7 +285,7 @@ Trusted: the browser, the checker, the layout rules, the letter widths read from
 | `apps/checkout-demo` | The demo |
 | `examples/rules`, `examples/life` | Each built-in rule, and a component over time, each with a broken twin |
 | `examples/constructs` | One small file for each construct, with its bug in `broken/` |
-| `examples/real-bugs` | 40 real bug fixes, and small copies of the 13 it catches |
+| `examples/real-bugs`, `examples/fresh-bugs` | 40 real bug fixes each, and small copies of the ones it catches |
 | `examples/shop` | A small shop, with the same bugs people ship in `broken/` |
 
 The first three are ready to be npm packages, and **none has been published**. `npm run test:packages` packs them, installs them into an empty project with npm and with Bun, and uses them there. The tests of the library, checker, screen and prover packages also pass under Bun 1.4.5: `npm run test:bun`. It starts Bun once for each test file, as Node does.

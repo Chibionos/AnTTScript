@@ -78,6 +78,8 @@ export function valuesFor(type: ts.Type, checker: ts.TypeChecker, node: ts.Node,
       const t = checker.getTypeOfSymbolAtLocation(p, node);
       return [p.name, valuesFor(t, checker, node, filter, depth + 1, opts)];
     });
+    // `{ [key: string]: … }` has names nobody listed. "a" and "b" are the ones that text stands for too.
+    for (const info of checker.getIndexInfosOfType(type)) if (info.keyType.flags & (F.String | F.Number)) for (const k of info.keyType.flags & F.String ? ["a", "b"] : ["0", "1"]) if (!fields.some(f => f[0] === k)) fields.push([k, valuesFor(info.type, checker, node, filter, depth + 1, opts)]);
     const name = type.aliasSymbol?.name ?? type.symbol?.name ?? "";
     return record(fields, v => (filter(name, v) ? v : invalid));
   }

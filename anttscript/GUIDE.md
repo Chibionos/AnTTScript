@@ -137,7 +137,7 @@ total(step > 0);
 it was still going after 200,000 steps. Given: [0,1]
 ```
 
-**Checked on 25 cases.**
+**Checked on 130 cases.**
 
 ### `#[never_panics]`, `panics_only_if`
 
@@ -161,7 +161,7 @@ throwsOnlyIf(cents < 0);
 it threw RangeError: a price can't be negative. Given: [0]
 ```
 
-**Checked on 5 cases.** `throwsOnlyIf(false)` is `#[never_panics]`.
+**Checked on 20 cases.** `throwsOnlyIf(false)` is `#[never_panics]`.
 
 ### `x.old`, `x.new` for a `&mut`
 
@@ -863,7 +863,7 @@ return Number.isNaN(n) || n < 0 || n > 999 ? 0 : n * cents;
 NaN * 250 in lineTotal uses NaN. Given: ["",250]
 ```
 
-**Checked on 6 cases.**
+**Checked on 16 cases.**
 
 ### Shifts
 

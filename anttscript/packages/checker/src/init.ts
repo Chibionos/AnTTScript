@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, relative } from "node:path";
 import { above, baselineName, ConfigError, configName, projectFiles, readConfig, writeBaseline } from "./project.ts";
 import { skillFile } from "./paths.ts";
+import { plural } from "./source.ts";
 import { checkRules, ruleNamed } from "./rules.ts";
 import type { RulesReport } from "./rules.ts";
 
@@ -54,9 +55,9 @@ export function sayInit(s: Setup, dryRun: boolean): string {
   return [
     ...s.wrote.map(w => `${dryRun ? "would write" : "wrote"}  ${w}`), ...s.kept.map(k => `kept   ${k}, as it was`), "",
     ...s.notes, ...(s.notes.length ? [""] : []),
-    `Read ${s.report.files.toLocaleString("en-US")} files. ${list.length ? `${list.length} likely ${list.length === 1 ? "bug" : "bugs"}, by rule:` : "No built-in rule is broken."}`,
+    `Read ${plural(s.report.files, "file")}. ${list.length ? `${list.length} likely ${list.length === 1 ? "bug" : "bugs"}, by rule:` : "No built-in rule is broken."}`,
     ...by.slice(0, 8).flatMap(([rule, l]) => [`  ${rule} (${l.length}). ${ruleNamed(rule)!.bug}`, `    ${relative(process.cwd(), l[0]!.file)}:${l[0]!.line}  ${l[0]!.message}`]), "",
-    ...(list.length ? [`They are listed in ${baselineName} and won't fail the check. A new one will.`] : []),
+    ...(list.length ? [`They are listed in ${baselineName} and won't fail the check. A new one will. After fixing some, run \`npx antt rules --write-baseline\` to drop them.`] : []),
     "Next: run `npx antt check`. To see every finding again, run `npx antt rules --all`.",
   ].join("\n");
 }

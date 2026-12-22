@@ -42,7 +42,7 @@
     "types": "tsc -p .",
     "metrics": "node packages/screen/scripts/build-metrics.mjs",
     "guide": "node guide/build.ts && node guide/rules.ts && node guide/life.ts",
-    "bugs": "node examples/real-bugs/build.ts",
+    "bugs": "node examples/real-bugs/build.ts && node examples/fresh-bugs/build.ts",
     "pack": "node scripts/pack.mjs",
     "test:bun": "for f in packages/anttscript packages/checker packages/screen packages/prover; do for t in $f/test/*.test.ts; do bun test --timeout 60000 ./$t || exit 1; done; done",
     "test:packages": "node scripts/try-packages.mjs",

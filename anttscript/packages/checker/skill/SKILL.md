@@ -44,7 +44,10 @@ export function next(m: Menu): Menu {
   ensures<Menu>({ moves: r => r.at !== m.at || m.rows.length === 1 });
   // ...
 }
+law("nextThenBack", (m: Menu) => m.rows.length < 2 || back(next(m)).at === m.at);
 ```
+
+Use `law` for something that ties several calls together, and `order<Row>("byAge", compare)` for a comparison that sorts. `law`, `order` and `keeps` can sit in a file of their own beside the code.
 
 A component over time, in `Name.contract.ts` beside it. This needs `jsdom` and no browser:
 
@@ -67,9 +70,15 @@ export default contract(Combobox, {
 });
 ```
 
-The checker tries every order of up to three acts from each start. Find a part by its `data-part`, by a selector that starts with `#`, `.` or `[`, or by the name a screen reader gives it. Always include an empty start and one act that changes props, since many bugs live there.
+The checker tries every order of up to three acts from each start. About eight acts fit. With more, it still tries every order of two, and says how many orders of three it reached. Then split the acts over two contract files, such as `Name.keys.contract.ts`.
 
-With only `starts` and `acts` it already watches for repeated ids, labels that point nowhere, focus lost to the page, errors, work done twice in Strict Mode, state lost when hidden and shown, a first page that differs from the server's, and listeners left behind. If one doesn't apply, say why in `except`.
+A component that is controlled, so its parent holds the value, needs a small parent in the contract file that keeps it. Otherwise nothing it reports ever comes back.
+
+A person can `press`, `type`, `paste`, `key`, `focus`, `hover` and `wait`. `key("Enter", { composing: true })` is a key that belongs to an input method, and `{ held: true }` one that repeats. A page can tell `has`, `count`, `text`, `texts`, `value`, `checked`, `disabled`, `attr` and `focused`. `calls` sees every function in the props, whatever its name.
+
+ Find a part by its `data-part`, by a selector that starts with `#`, `.` or `[` (the page is `#root`, so `#root tbody tr` works), or by the name a screen reader gives it. Always include an empty start and one act that changes props, since many bugs live there.
+
+With only `starts` and `acts` it already watches for repeated ids, labels that point nowhere, focus lost to the page or left on something disabled, errors, failed promises that nobody handles, work done twice in Strict Mode, state lost when hidden and shown, a first page that differs from the server's, and listeners left behind. If one doesn't apply, say why in `except`.
 
 ## Reading a failure
 
@@ -96,6 +105,12 @@ Change the promise only when it says something the product never meant. Say so t
 - Not true here: put `// antt-ignore <rule>: <reason>` on the line above, with a reason that someone else can check.
 
 Don't run `--write-baseline` to clear findings you caused. It is for the day the project starts.
+
+After you fix a finding that is in the baseline, run `npx antt rules --write-baseline` to drop its line. Check with `git diff` that lines were only taken out.
+
+## When it isn't worth it
+
+A small component with thorough tests gains little from a contract. In our own trial, agents did as well without this skill on three tasks, and were faster. A contract pays when others will change the component later, when it has many states, or when a bug needs an order nobody thought of.
 
 ## What it can't tell you
 
