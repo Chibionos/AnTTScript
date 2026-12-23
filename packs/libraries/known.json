@@ -1,0 +1,8 @@
+{
+  "base-ui": {
+    "checkbox/resetGoesBack": "https://github.com/mui/base-ui/issues/6206",
+    "select/resetGoesBack": "https://github.com/mui/base-ui/issues/6206",
+    "switch/resetGoesBack": "https://github.com/mui/base-ui/issues/1346",
+    "radio-group/resetGoesBack": "https://github.com/mui/base-ui/issues/1346"
+  }
+}

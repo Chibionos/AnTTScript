@@ -4,13 +4,17 @@
 // Change it there, not here.
 
 // shadcn/run.mjs
-import { fork } from "node:child_process";
-import { existsSync as existsSync3, mkdirSync as mkdirSync2, mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import { createRequire as createRequire3 } from "node:module";
-import { availableParallelism } from "node:os";
-import { basename as basename3, dirname as dirname5, join as join5, relative, resolve as resolve3 } from "node:path";
+import { existsSync as existsSync3, mkdirSync as mkdirSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import { basename as basename3, dirname as dirname5, join as join6, relative, resolve as resolve3 } from "node:path";
 import { fileURLToPath as fileURLToPath2, pathToFileURL as pathToFileURL2 } from "node:url";
 import * as esbuild2 from "esbuild";
+
+// lib/one.mjs
+import { fork } from "node:child_process";
+import { mkdirSync as mkdirSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { createRequire as createRequire3 } from "node:module";
+import { availableParallelism } from "node:os";
+import { join as join5 } from "node:path";
 
 // anttscript/packages/checker/src/life.ts
 import { runInNewContext } from "node:vm";
@@ -1007,6 +1011,99 @@ function* inspect(d, hadFocus) {
   if (hadFocus && !hadFocus.e.isConnected && (!d.activeElement || d.activeElement === d.body)) yield ["focus", `"${hadFocus.name}" had the focus, and now nothing does. Someone using a keyboard starts again at the top`];
 }
 
+// lib/one.mjs
+var make = `
+import * as React from "react"
+const seen = globalThis.__antt ??= { met: {} }
+const met = (start, k) => { const at = start + " " + k; seen.met[at] = (seen.met[at] ?? 0) + 1 }
+/** jsdom draws nothing, so nothing is ever at a point. The one-time code box asks. */
+const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") document.elementFromPoint ??= () => null; return React.createElement(Inner, p) }
+export function make(def, ui, more) {
+  const keeps = {}, calls = {}
+  for (const [k, p] of Object.entries(def.promises)) keeps[k] = (page, acts, start) => { if (!p.when(page, acts, start)) return true; met(start, k); return p.holds(page, acts, start) }
+  if (def.popup) keeps.__popup = (page, _acts, start) => { if (page.has(def.popup)) met(start, "__popup"); return true }
+  for (const [k, p] of Object.entries(def.calls ?? {})) calls[k] = (log, start) => { if (!p.when(log, start)) return true; met(start, k); return p.holds(log, start) }
+  return { view: drawn(def.draw(ui, more)), life: { starts: def.starts, acts: def.acts, keeps, calls, except: def.except } }
+}
+`;
+async function one({ root, name, ui, more = [], work, source, noHiding }) {
+  const dir = join5(work, name.replace(/\W+/g, "-"));
+  mkdirSync2(dir, { recursive: true });
+  writeFileSync2(join5(dir, "make.mjs"), make);
+  const contract = join5(dir, `${name.replace(/\W+/g, "-")}.contract.jsx`), q = JSON.stringify;
+  writeFileSync2(contract, `import { contract } from "anttscript"
+${ui}
+${more.map((m, i) => `import * as m${i} from ${q(m)}`).join("\n")}
+import { pack } from ${q(source)}
+import { make } from "./make.mjs"
+const made = make(pack[${q(name)}], ui, { ${more.map((m, i) => `${q(m)}: m${i}`).join(", ")} })
+export default contract(made.view, { life: made.life })
+`);
+  if (noHiding) createRequire3(join5(root, "x.js"))("react").Activity = void 0;
+  const results = await checkLife(contract), met = globalThis.__antt?.met ?? {};
+  return { results: results.map(({ file: _f, line: _l, ...r }) => r), met };
+}
+var run = (self2, job) => new Promise((ok) => {
+  const c = fork(self2, [], { env: { ...process.env, ANTT_ONE: "1", NODE_ENV: "development", TZ: "UTC" }, stdio: ["ignore", "ignore", "pipe", "ipc"] });
+  let err = "", got = null;
+  const clock = setTimeout(() => {
+    got ??= { error: "it took longer than two minutes" };
+    c.kill();
+  }, 12e4);
+  c.stderr.on("data", (d) => {
+    err += d;
+  });
+  c.on("message", (m) => {
+    got = m;
+  });
+  c.on("exit", () => {
+    clearTimeout(clock);
+    ok(got ?? { error: `it stopped: ${err.trim().split("\n").find((l) => /Error/.test(l)) ?? "no reason given"}` });
+  });
+  c.send(job);
+});
+async function answer() {
+  if (!process.env.ANTT_ONE || !process.send) return false;
+  process.once("message", async (job) => {
+    let r;
+    try {
+      r = await one(job);
+    } catch (e) {
+      r = { error: String(e?.errors?.[0]?.text ?? e?.message ?? e).split("\n")[0] };
+    }
+    process.send(r, () => process.exit(0));
+  });
+  return true;
+}
+async function each(jobs, self2, use) {
+  let next2 = 0;
+  await Promise.all(Array.from({ length: Math.min(availableParallelism(), jobs.length || 1) }, async () => {
+    while (next2 < jobs.length) {
+      const j = jobs[next2++], t = Date.now();
+      use(j, await run(self2, j.job), Date.now() - t);
+    }
+  }));
+}
+function judge(name, def, info, { results, met }, own = {}) {
+  const out = [];
+  const drawn2 = results.filter((r) => r.promise === lifeRules.errors);
+  const failed = drawn2.find((r) => r.status === "broken" && r.acts?.length === 0);
+  if (!results.length) return [{ status: "not checked", why: "nothing could be drawn" }];
+  if (failed) return [{ status: "not checked", why: `your copy couldn't be drawn by itself: ${failed.why}` }];
+  if (results[0].status === "not checked") return [{ status: "not checked", why: results[0].why }];
+  const opened = !def.popup || Object.keys(met).some((k) => k.endsWith(" __popup"));
+  const threw = drawn2.find((r) => r.status === "broken");
+  if (!opened) return [{ status: "not checked", why: `it never opened here, so nothing about it was tried${threw ? `. After ${threw.acts.join(", ")}: ${threw.why}` : ""}` }];
+  const byPromise = Map.groupBy(results.filter((r) => r.promise !== "__popup"), (r) => r.promise);
+  for (const [promise, rs] of byPromise) {
+    const p = def.promises[promise] ?? def.calls?.[promise], bad = rs.filter((r) => r.status === "broken").sort((a, b) => (a.acts?.length ?? 0) - (b.acts?.length ?? 0))[0];
+    const tried = !p || rs.some((r) => met[`${r.start} ${promise}`]), says = p?.says ?? promise, kind = p?.kind ?? "rule", runs = rs.reduce((n, r) => n + r.runs, 0);
+    if (bad) out.push({ status: "broken", id: `${name}/${p ? promise : Object.keys(lifeRules).find((k) => lifeRules[k] === promise)}`, kind, says, start: bad.start, acts: bad.acts ?? [], why: bad.why, ...own[says] ? { reported: own[says] } : {}, whose: own[says] ? "shadcn" : info.edited.length ? "changed" : "came" });
+    else out.push({ status: tried ? "kept" : "not checked", id: `${name}/${promise}`, kind, says, runs, ...tried ? {} : { why: p?.unmet ?? "its case never came up" } });
+  }
+  return out;
+}
+
 // lib/shape.mjs
 import { createHash } from "node:crypto";
 import ts5 from "ts-ast";
@@ -1090,7 +1187,7 @@ function exported(sf) {
 // shadcn/run.mjs
 var here = dirname5(fileURLToPath2(import.meta.url));
 var self = fileURLToPath2(import.meta.url);
-var data = (f) => JSON.parse(readFileSync4(join5(here, f), "utf8"));
+var data = (f) => JSON.parse(readFileSync4(join6(here, f), "utf8"));
 var plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 var stop = (why) => {
   console.error(why);
@@ -1098,7 +1195,7 @@ var stop = (why) => {
 };
 function above2(dir, name) {
   for (let d = resolve3(dir); ; d = dirname5(d)) {
-    if (existsSync3(join5(d, name))) return d;
+    if (existsSync3(join6(d, name))) return d;
     if (dirname5(d) === d) return null;
   }
 }
@@ -1110,17 +1207,17 @@ var loose = (f) => {
   }
 };
 function uiFolder(root) {
-  const alias = data5(join5(root, "components.json"))?.aliases, want = alias?.ui ?? (alias?.components ? `${alias.components}/ui` : null);
+  const alias = data5(join6(root, "components.json"))?.aliases, want = alias?.ui ?? (alias?.components ? `${alias.components}/ui` : null);
   if (!want) return null;
   for (const c of ["tsconfig.json", "tsconfig.app.json", "tsconfig.web.json", "jsconfig.json"]) {
-    const t = existsSync3(join5(root, c)) ? loose(join5(root, c)).compilerOptions : null;
+    const t = existsSync3(join6(root, c)) ? loose(join6(root, c)).compilerOptions : null;
     for (const [k, to] of Object.entries(t?.paths ?? {})) if (k.endsWith("*") && want.startsWith(k.slice(0, -1))) for (const p of to) {
       const d = resolve3(root, t.baseUrl ?? ".", p.replace("*", want.slice(k.length - 1)));
       if (existsSync3(d)) return d;
     }
   }
   for (const s of ["src", "."]) {
-    const d = join5(root, s, want.replace(/^[@~]\//, ""));
+    const d = join6(root, s, want.replace(/^[@~]\//, ""));
     if (existsSync3(d)) return d;
   }
   return null;
@@ -1132,56 +1229,6 @@ var data5 = (f) => {
     return null;
   }
 };
-var make = `
-import * as React from "react"
-const seen = globalThis.__antt ??= { met: {} }
-const met = (start, k) => { const at = start + " " + k; seen.met[at] = (seen.met[at] ?? 0) + 1 }
-/** jsdom draws nothing, so nothing is ever at a point. The one-time code box asks. */
-const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") document.elementFromPoint ??= () => null; return React.createElement(Inner, p) }
-export function make(def, ui, more) {
-  const keeps = {}, calls = {}
-  for (const [k, p] of Object.entries(def.promises)) keeps[k] = (page, acts, start) => { if (!p.when(page, acts, start)) return true; met(start, k); return p.holds(page, acts, start) }
-  if (def.popup) keeps.__popup = (page, _acts, start) => { if (page.has(def.popup)) met(start, "__popup"); return true }
-  for (const [k, p] of Object.entries(def.calls ?? {})) calls[k] = (log, start) => { if (!p.when(log, start)) return true; met(start, k); return p.holds(log, start) }
-  return { view: drawn(def.draw(ui, more)), life: { starts: def.starts, acts: def.acts, keeps, calls, except: def.except } }
-}
-`;
-async function one({ root, name, file, on, wrapped, needsMore, work, source, noHiding }) {
-  const dir = join5(work, name.replace(/\W+/g, "-"));
-  mkdirSync2(dir, { recursive: true });
-  writeFileSync2(join5(dir, "make.mjs"), make);
-  const contract = join5(dir, `${basename3(file, ".tsx")}.contract.jsx`), q = JSON.stringify;
-  writeFileSync2(contract, `import { contract } from "anttscript"
-import * as ui from ${q(file)}
-${needsMore.map((m, i) => `import * as m${i} from ${q(m)}`).join("\n")}
-import { pack } from ${q(source)}
-import { make } from "./make.mjs"
-const made = make(pack[${q(name)}], { ...ui, __on: ${q(on)}, __wrapped: ${wrapped} }, { ${needsMore.map((m, i) => `${q(m)}: m${i}`).join(", ")} })
-export default contract(made.view, { life: made.life })
-`);
-  if (noHiding) createRequire3(join5(root, "x.js"))("react").Activity = void 0;
-  const results = await checkLife(contract), met = globalThis.__antt?.met ?? {};
-  return { results: results.map(({ file: _f, line: _l, ...r }) => r), met };
-}
-function judge(name, def, info, { results, met }, known) {
-  const out = [], own = known?.[info.on]?.[name] ?? {};
-  const drawn2 = results.filter((r) => r.promise === lifeRules.errors);
-  const failed = drawn2.find((r) => r.status === "broken" && r.acts?.length === 0);
-  if (!results.length) return [{ status: "not checked", why: "nothing could be drawn" }];
-  if (failed) return [{ status: "not checked", why: `your copy couldn't be drawn by itself: ${failed.why}` }];
-  if (results[0].status === "not checked") return [{ status: "not checked", why: results[0].why }];
-  const opened = !def.popup || Object.keys(met).some((k) => k.endsWith(" __popup"));
-  const threw = drawn2.find((r) => r.status === "broken");
-  if (!opened) return [{ status: "not checked", why: `it never opened here, so nothing about it was tried${threw ? `. After ${threw.acts.join(", ")}: ${threw.why}` : ""}` }];
-  const byPromise = Map.groupBy(results.filter((r) => r.promise !== "__popup"), (r) => r.promise);
-  for (const [promise, rs] of byPromise) {
-    const p = def.promises[promise] ?? def.calls?.[promise], bad = rs.filter((r) => r.status === "broken").sort((a, b) => (a.acts?.length ?? 0) - (b.acts?.length ?? 0))[0];
-    const tried = !p || rs.some((r) => met[`${r.start} ${promise}`]), says = p?.says ?? promise, kind = p?.kind ?? "rule", runs = rs.reduce((n, r) => n + r.runs, 0);
-    if (bad) out.push({ status: "broken", id: `${name}/${p ? promise : Object.keys(lifeRules).find((k) => lifeRules[k] === promise)}`, kind, says, start: bad.start, acts: bad.acts ?? [], why: bad.why, ...own[says] ? { reported: own[says] } : {}, whose: own[says] ? "shadcn" : info.edited.length ? "changed" : "came" });
-    else out.push({ status: tried ? "kept" : "not checked", id: `${name}/${promise}`, kind, says, runs, ...tried ? {} : { why: "its case never came up" } });
-  }
-  return out;
-}
 async function main(argv) {
   const opt = {}, names = [];
   for (let i = 0; i < argv.length; i++) {
@@ -1194,22 +1241,22 @@ async function main(argv) {
   if (!root) stop("Run this inside a project that has a components.json.");
   const ui = opt.ui ? resolve3(opt.ui) : uiFolder(root);
   if (!ui || !existsSync3(ui)) stop(`I couldn't find your components from components.json. Say where they are: --ui src/components/ui`);
-  const copies = data("copies.json").copies, known = existsSync3(join5(here, "known.json")) ? data("known.json").broken : {};
-  const bundled = await esbuild2.build({ entryPoints: [join5(here, "promises.jsx")], bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", logLevel: "silent" });
-  const at = join5(root, ".antt");
-  mkdirSync2(at, { recursive: true });
-  if (!existsSync3(join5(at, ".gitignore"))) writeFileSync2(join5(at, ".gitignore"), "*\n");
-  const work = mkdtempSync2(join5(at, "shadcn-")), code = join5(work, "pack.mjs");
-  writeFileSync2(code, bundled.outputFiles[0].text);
+  const copies = data("copies.json").copies, known = existsSync3(join6(here, "known.json")) ? data("known.json").broken : {};
+  const bundled = await esbuild2.build({ entryPoints: [join6(here, "promises.jsx")], bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", logLevel: "silent" });
+  const at = join6(root, ".antt");
+  mkdirSync3(at, { recursive: true });
+  if (!existsSync3(join6(at, ".gitignore"))) writeFileSync3(join6(at, ".gitignore"), "*\n");
+  const work = mkdtempSync2(join6(at, "shadcn-")), code = join6(work, "pack.mjs");
+  writeFileSync3(code, bundled.outputFiles[0].text);
   const { pack } = await import(pathToFileURL2(code).href), more = opt.also ? resolve3(opt.also) : null;
   if (more) {
     const b = await esbuild2.build({ entryPoints: [more], bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", logLevel: "silent" });
-    writeFileSync2(join5(work, "more.mjs"), b.outputFiles[0].text);
-    for (const [k, d] of Object.entries((await import(pathToFileURL2(join5(work, "more.mjs")).href)).pack)) pack[k] = { ...d, source: more };
+    writeFileSync3(join6(work, "more.mjs"), b.outputFiles[0].text);
+    for (const [k, d] of Object.entries((await import(pathToFileURL2(join6(work, "more.mjs")).href)).pack)) pack[k] = { ...d, source: more };
   }
   const jobs = [], skipped = [];
   for (const [name, def] of Object.entries(pack)) {
-    const component = def.file ?? name, file = join5(ui, `${component}.tsx`);
+    const component = def.file ?? name, file = join6(ui, `${component}.tsx`);
     if (names.length && !names.includes(component)) continue;
     if (!existsSync3(file)) continue;
     const text = readFileSync4(file, "utf8"), s = shapes(text), missing = def.needs.filter((n) => !s?.exports.includes(n));
@@ -1220,48 +1267,24 @@ async function main(argv) {
       continue;
     }
     const own = text.split(/\n(?=(?:export )?(?:function|const) )/).find((x) => /^(export )?(function|const) CommandDialog\b/.test(x)) ?? "";
-    jobs.push({ name, def, info, job: { root, name, file, on: info.on, wrapped: /<Command\b/.test(own), needsMore: def.with ?? [], work, source: def.source ?? join5(here, "promises.jsx"), noHiding: !!def.except?.hidden } });
+    jobs.push({ name, def, info, job: { root, name, ui: `import * as own from ${JSON.stringify(file)}
+const ui = { ...own, __on: ${JSON.stringify(info.on)}, __wrapped: ${/<Command/.test(own)} }`, more: def.with ?? [], work, source: def.source ?? join6(here, "promises.jsx"), noHiding: !!def.except?.hidden } });
   }
   const done = [...skipped], t0 = Date.now();
-  let next2 = 0;
-  await Promise.all(Array.from({ length: Math.min(availableParallelism(), jobs.length || 1) }, async () => {
-    while (next2 < jobs.length) {
-      const j = jobs[next2++], t = Date.now(), r = await run(j.job);
-      done.push({ name: j.name, info: j.info, ms: Date.now() - t, result: r.error ? [{ status: "not checked", why: r.error }] : judge(j.name, j.def, j.info, r, known) });
-    }
-  }));
+  await each(jobs, self, (j, r, ms) => done.push({ name: j.name, info: j.info, ms, result: r.error ? [{ status: "not checked", why: r.error }] : judge(j.name, j.def, j.info, r, known?.[j.info.on]?.[j.name]) }));
   rmSync2(work, { recursive: true, force: true });
   done.sort((a, b) => a.name.localeCompare(b.name));
   finish(done, { root, opt, seconds: (Date.now() - t0) / 1e3, copies });
 }
 var usesBase = (ui) => {
   try {
-    return /@base-ui/.test(readFileSync4(join5(ui, "button.tsx"), "utf8") + readFileSync4(join5(ui, "dialog.tsx"), "utf8"));
+    return /@base-ui/.test(readFileSync4(join6(ui, "button.tsx"), "utf8") + readFileSync4(join6(ui, "dialog.tsx"), "utf8"));
   } catch {
     return false;
   }
 };
-var run = (job) => new Promise((ok) => {
-  const c = fork(self, [], { env: { ...process.env, ANTT_ONE: "1", NODE_ENV: "development", TZ: "UTC" }, stdio: ["ignore", "ignore", "pipe", "ipc"] });
-  let err = "", got = null;
-  const clock = setTimeout(() => {
-    got ??= { error: "it took longer than two minutes" };
-    c.kill();
-  }, 12e4);
-  c.stderr.on("data", (d) => {
-    err += d;
-  });
-  c.on("message", (m) => {
-    got = m;
-  });
-  c.on("exit", () => {
-    clearTimeout(clock);
-    ok(got ?? { error: `it stopped: ${err.trim().split("\n").find((l) => /Error/.test(l)) ?? "no reason given"}` });
-  });
-  c.send(job);
-});
 function finish(done, { root, opt, seconds }) {
-  const listFile = join5(here, "accepted.json"), accepted = existsSync3(listFile) ? JSON.parse(readFileSync4(listFile, "utf8")) : {};
+  const listFile = join6(here, "accepted.json"), accepted = existsSync3(listFile) ? JSON.parse(readFileSync4(listFile, "utf8")) : {};
   const all = done.flatMap((d) => d.result.map((r) => ({ ...r, component: d.name, info: d.info }))), broken = all.filter((r) => r.status === "broken"), fresh = broken.filter((r) => !(r.id in accepted));
   if (opt.learn) {
     console.log(JSON.stringify(Object.fromEntries(done.map((d) => [d.name, d.result.filter((r) => r.status === "broken").map((r) => r.says)]).filter(([, l]) => l.length))));
@@ -1271,7 +1294,7 @@ function finish(done, { root, opt, seconds }) {
   else say(done, fresh, broken.length - fresh.length, seconds, opt);
   if (typeof opt.accept === "string" && opt.accept.trim()) {
     for (const r of fresh) accepted[r.id] = opt.accept;
-    writeFileSync2(listFile, JSON.stringify(accepted, null, 2) + "\n");
+    writeFileSync3(listFile, JSON.stringify(accepted, null, 2) + "\n");
     console.log(`
 Put ${plural(fresh.length, "finding")} aside in ${relative(root, listFile)}, with your reason.`);
     return;
@@ -1303,13 +1326,4 @@ function say(done, fresh, aside, seconds, opt) {
     ...l
   ].join("\n"));
 }
-if (process.env.ANTT_ONE && process.send) process.once("message", async (job) => {
-  let r;
-  try {
-    r = await one(job);
-  } catch (e) {
-    r = { error: String(e?.errors?.[0]?.text ?? e?.message ?? e).split("\n")[0] };
-  }
-  process.send(r, () => process.exit(0));
-});
-else await main(process.argv.slice(2));
+if (!await answer()) await main(process.argv.slice(2));

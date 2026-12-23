@@ -8,14 +8,11 @@
 //     --also <file>   promises of your own, written like the ones in promises.jsx
 //     --json          for other tools
 //     --verbose       also list what was kept
-import { fork } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { availableParallelism } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as esbuild from "esbuild";
-import { checkLife, lifeRules } from "../../anttscript/packages/checker/src/life.ts";
+import { answer, each, judge } from "../lib/one.mjs";
 import { shapes } from "../lib/shape.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), self = fileURLToPath(import.meta.url), data = f => JSON.parse(readFileSync(join(here, f), "utf8"));
@@ -37,60 +34,6 @@ function uiFolder(root) {
   return null;
 }
 const data5 = f => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
-
-// ── One component, in a process of its own ──
-const make = `
-import * as React from "react"
-const seen = globalThis.__antt ??= { met: {} }
-const met = (start, k) => { const at = start + " " + k; seen.met[at] = (seen.met[at] ?? 0) + 1 }
-/** jsdom draws nothing, so nothing is ever at a point. The one-time code box asks. */
-const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") document.elementFromPoint ??= () => null; return React.createElement(Inner, p) }
-export function make(def, ui, more) {
-  const keeps = {}, calls = {}
-  for (const [k, p] of Object.entries(def.promises)) keeps[k] = (page, acts, start) => { if (!p.when(page, acts, start)) return true; met(start, k); return p.holds(page, acts, start) }
-  if (def.popup) keeps.__popup = (page, _acts, start) => { if (page.has(def.popup)) met(start, "__popup"); return true }
-  for (const [k, p] of Object.entries(def.calls ?? {})) calls[k] = (log, start) => { if (!p.when(log, start)) return true; met(start, k); return p.holds(log, start) }
-  return { view: drawn(def.draw(ui, more)), life: { starts: def.starts, acts: def.acts, keeps, calls, except: def.except } }
-}
-`;
-async function one({ root, name, file, on, wrapped, needsMore, work, source, noHiding }) {
-  const dir = join(work, name.replace(/\W+/g, "-")); mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "make.mjs"), make);
-  const contract = join(dir, `${basename(file, ".tsx")}.contract.jsx`), q = JSON.stringify;
-  writeFileSync(contract, `import { contract } from "anttscript"
-import * as ui from ${q(file)}
-${needsMore.map((m, i) => `import * as m${i} from ${q(m)}`).join("\n")}
-import { pack } from ${q(source)}
-import { make } from "./make.mjs"
-const made = make(pack[${q(name)}], { ...ui, __on: ${q(on)}, __wrapped: ${wrapped} }, { ${needsMore.map((m, i) => `${q(m)}: m${i}`).join(", ")} })
-export default contract(made.view, { life: made.life })
-`);
-  // The rules that need nothing written run while a component is hidden and shown again too, even when that rule is left out.
-  if (noHiding) createRequire(join(root, "x.js"))("react").Activity = undefined;
-  const results = await checkLife(contract), met = globalThis.__antt?.met ?? {};
-  return { results: results.map(({ file: _f, line: _l, ...r }) => r), met };
-}
-
-// ── What it means ──
-function judge(name, def, info, { results, met }, known) {
-  const out = [], own = known?.[info.on]?.[name] ?? {};
-  const drawn = results.filter(r => r.promise === lifeRules.errors);
-  const failed = drawn.find(r => r.status === "broken" && r.acts?.length === 0);
-  if (!results.length) return [{ status: "not checked", why: "nothing could be drawn" }];
-  if (failed) return [{ status: "not checked", why: `your copy couldn't be drawn by itself: ${failed.why}` }];
-  if (results[0].status === "not checked") return [{ status: "not checked", why: results[0].why }];
-  const opened = !def.popup || Object.keys(met).some(k => k.endsWith(" __popup"));
-  const threw = drawn.find(r => r.status === "broken");
-  if (!opened) return [{ status: "not checked", why: `it never opened here, so nothing about it was tried${threw ? `. After ${threw.acts.join(", ")}: ${threw.why}` : ""}` }];
-  const byPromise = Map.groupBy(results.filter(r => r.promise !== "__popup"), r => r.promise);
-  for (const [promise, rs] of byPromise) {
-    const p = def.promises[promise] ?? def.calls?.[promise], bad = rs.filter(r => r.status === "broken").sort((a, b) => (a.acts?.length ?? 0) - (b.acts?.length ?? 0))[0];
-    const tried = !p || rs.some(r => met[`${r.start} ${promise}`]), says = p?.says ?? promise, kind = p?.kind ?? "rule", runs = rs.reduce((n, r) => n + r.runs, 0);
-    if (bad) out.push({ status: "broken", id: `${name}/${p ? promise : Object.keys(lifeRules).find(k => lifeRules[k] === promise)}`, kind, says, start: bad.start, acts: bad.acts ?? [], why: bad.why, ...(own[says] ? { reported: own[says] } : {}), whose: own[says] ? "shadcn" : info.edited.length ? "changed" : "came" });
-    else out.push({ status: tried ? "kept" : "not checked", id: `${name}/${promise}`, kind, says, runs, ...(tried ? {} : { why: "its case never came up" }) });
-  }
-  return out;
-}
 
 // ── The command ──
 async function main(argv) {
@@ -118,27 +61,16 @@ async function main(argv) {
     const info = { on: /@base-ui/.test(text) || (s.base === "none" && usesBase(ui)) ? "base" : "radix", edited, file: relative(process.cwd(), file) };
     if (missing.length) { skipped.push({ name, info, result: [{ status: "not checked", why: `your copy has no ${missing.join(", ")}` }] }); continue; }
     const own = text.split(/\n(?=(?:export )?(?:function|const) )/).find(x => /^(export )?(function|const) CommandDialog\b/.test(x)) ?? "";
-    jobs.push({ name, def, info, job: { root, name, file, on: info.on, wrapped: /<Command\b/.test(own), needsMore: def.with ?? [], work, source: def.source ?? join(here, "promises.jsx"), noHiding: !!def.except?.hidden } });
+    jobs.push({ name, def, info, job: { root, name, ui: `import * as own from ${JSON.stringify(file)}
+const ui = { ...own, __on: ${JSON.stringify(info.on)}, __wrapped: ${/<Command/.test(own)} }`, more: def.with ?? [], work, source: def.source ?? join(here, "promises.jsx"), noHiding: !!def.except?.hidden } });
   }
   const done = [...skipped], t0 = Date.now();
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(availableParallelism(), jobs.length || 1) }, async () => {
-    while (next < jobs.length) {
-      const j = jobs[next++], t = Date.now(), r = await run(j.job);
-      done.push({ name: j.name, info: j.info, ms: Date.now() - t, result: r.error ? [{ status: "not checked", why: r.error }] : judge(j.name, j.def, j.info, r, known) });
-    }
-  }));
+  await each(jobs, self, (j, r, ms) => done.push({ name: j.name, info: j.info, ms, result: r.error ? [{ status: "not checked", why: r.error }] : judge(j.name, j.def, j.info, r, known?.[j.info.on]?.[j.name]) }));
   rmSync(work, { recursive: true, force: true });
   done.sort((a, b) => a.name.localeCompare(b.name));
   finish(done, { root, opt, seconds: (Date.now() - t0) / 1000, copies });
 }
 const usesBase = ui => { try { return /@base-ui/.test(readFileSync(join(ui, "button.tsx"), "utf8") + readFileSync(join(ui, "dialog.tsx"), "utf8")); } catch { return false; } };
-const run = job => new Promise(ok => {
-  const c = fork(self, [], { env: { ...process.env, ANTT_ONE: "1", NODE_ENV: "development", TZ: "UTC" }, stdio: ["ignore", "ignore", "pipe", "ipc"] });
-  let err = "", got = null; const clock = setTimeout(() => { got ??= { error: "it took longer than two minutes" }; c.kill(); }, 120_000);
-  c.stderr.on("data", d => { err += d; }); c.on("message", m => { got = m; }); c.on("exit", () => { clearTimeout(clock); ok(got ?? { error: `it stopped: ${err.trim().split("\n").find(l => /Error/.test(l)) ?? "no reason given"}` }); });
-  c.send(job);
-});
 
 function finish(done, { root, opt, seconds }) {
   const listFile = join(here, "accepted.json"), accepted = existsSync(listFile) ? JSON.parse(readFileSync(listFile, "utf8")) : {};
@@ -167,5 +99,4 @@ function say(done, fresh, aside, seconds, opt) {
     `${kept} promises kept, ${plural(fresh.length, "finding")}${aside ? `, and ${aside} put aside earlier` : ""}. ${seconds.toFixed(0)} seconds, in a simulated page. No browser was used, so nothing here is about sizes, colors, scrolling or touch.`, ...l].join("\n"));
 }
 
-if (process.env.ANTT_ONE && process.send) process.once("message", async job => { let r; try { r = await one(job); } catch (e) { r = { error: String(e?.errors?.[0]?.text ?? e?.message ?? e).split("\n")[0] }; } process.send(r, () => process.exit(0)); });
-else await main(process.argv.slice(2));
+if (!await answer()) await main(process.argv.slice(2));

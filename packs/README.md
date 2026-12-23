@@ -7,6 +7,7 @@ A pack answers that with nothing to write. It holds a library's components to wh
 | Pack | For | State |
 | --- | --- | --- |
 | [shadcn/ui](shadcn/README.md) | Your own copies, on Radix or on Base UI | Works, not ready for production |
+| [Radix and Base UI](libraries/README.md) | The libraries themselves, before and after an update | Works, not ready for production |
 
 > [!NOTE]
 > An independent project. It isn't made or endorsed by shadcn, Radix, Base UI or Anthropic. It stands on [AnTTScript](../anttscript/README.md), and has the same [Apache 2.0 licence](../LICENSE).
@@ -25,5 +26,6 @@ npm test
 - `shadcn/promises.jsx` has the promises. Each says what it's about (`when`) and what has to be true (`holds`). One that never met its case is reported as not checked, never as kept.
 - A popup that never opened counts as not checked too.
 - `shadcn/antt.mjs` is built from `shadcn/run.mjs`. After a change, run `npm run build`.
+- `aria/promises.mjs` has the promises that any library can share, and `libraries/` says how Radix and Base UI draw each part.
 - `shadcn/copies.json` holds what every past version of shadcn's components did, as hashes. `node shadcn/build-copies.mjs <a full clone of shadcn-ui/ui>` writes it again.
 - A promise whose failure would point at a bug that nobody has reported to a library stays out until it's reported.
