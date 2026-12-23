@@ -1,0 +1,54 @@
+{
+  "about": "What shadcn/ui's own copies break too, on December 22, 2026, with the number it has at github.com/shadcn-ui/ui.",
+  "from": "shadcn-ui/ui at b37b8de86",
+  "broken": {
+    "radix": {
+      "calendar": {
+        "the focus is never lost to the page itself": 11134
+      },
+      "command (dialog)": {
+        "While it's closed, a screen reader finds none of it on the page": 8568
+      },
+      "input-group": {
+        "Pressing the text beside the box puts the cursor in it": 13078
+      },
+      "pagination": {
+        "Text written for screen readers isn't hidden from them": 10078
+      },
+      "progress": {
+        "A screen reader hears how far it is": 11904
+      },
+      "sidebar (loading)": {
+        "a server and a browser draw the same first page": 8540
+      },
+      "slider": {
+        "It draws one handle for each value": 10890
+      },
+      "form (no description)": {
+        "every label, description and highlight that ARIA names is on the page": 7171
+      }
+    },
+    "base": {
+      "calendar": {
+        "the focus is never lost to the page itself": 11134,
+        "The arrow keys go from day to day": 13233
+      },
+      "command (dialog)": {
+        "While it's closed, a screen reader finds none of it on the page": 8568
+      },
+      "input-group": {
+        "Pressing the text beside the box puts the cursor in it": 13078
+      },
+      "pagination": {
+        "A page number is announced as a link": 11489,
+        "Text written for screen readers isn't hidden from them": 10078
+      },
+      "sidebar (loading)": {
+        "a server and a browser draw the same first page": 8540
+      },
+      "slider": {
+        "It draws one handle for each value": 10890
+      }
+    }
+  }
+}

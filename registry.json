@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "anttscript",
+  "homepage": "https://github.com/Chibionos/AnTTScript",
+  "items": [
+    {
+      "name": "shadcn-promises",
+      "type": "registry:item",
+      "title": "Promises for shadcn/ui",
+      "description": "Checks your own copies of shadcn/ui's components for what they should always do, such as Escape closing a dialog and the focus coming back. It tells a break from a change you made on purpose. Nothing to write, and no component is changed.",
+      "categories": ["testing", "accessibility"],
+      "devDependencies": ["esbuild@^0.28.2", "jsdom@^31.3.0", "ts-ast@npm:typescript@^6.0.3"],
+      "files": [
+        { "path": "packs/shadcn/antt.mjs", "type": "registry:file", "target": "~/antt/shadcn/antt.mjs" },
+        { "path": "packs/shadcn/contract.mjs", "type": "registry:file", "target": "~/antt/shadcn/contract.mjs" },
+        { "path": "packs/shadcn/promises.jsx", "type": "registry:file", "target": "~/antt/shadcn/promises.jsx" },
+        { "path": "packs/shadcn/copies.json", "type": "registry:file", "target": "~/antt/shadcn/copies.json" },
+        { "path": "packs/shadcn/known.json", "type": "registry:file", "target": "~/antt/shadcn/known.json" }
+      ],
+      "docs": "Run it with: node antt/shadcn/antt.mjs\nIt needs Node 22.18 or newer, and no browser."
+    }
+  ]
+}
