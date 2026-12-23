@@ -1016,8 +1016,8 @@ var make = `
 import * as React from "react"
 const seen = globalThis.__antt ??= { met: {} }
 const met = (start, k) => { const at = start + " " + k; seen.met[at] = (seen.met[at] ?? 0) + 1 }
-/** jsdom draws nothing, so nothing is ever at a point. The one-time code box asks. */
-const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") document.elementFromPoint ??= () => null; return React.createElement(Inner, p) }
+/** jsdom draws nothing, so nothing is ever at a point, and it has no innerText. */
+const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") { document.elementFromPoint ??= () => null; if (!("innerText" in HTMLElement.prototype)) Object.defineProperty(HTMLElement.prototype, "innerText", { configurable: true, get() { return this.textContent } }) } return React.createElement(Inner, p) }
 export function make(def, ui, more) {
   const keeps = {}, calls = {}
   for (const [k, p] of Object.entries(def.promises)) keeps[k] = (page, acts, start) => { if (!p.when(page, acts, start)) return true; met(start, k); return p.holds(page, acts, start) }
@@ -1046,10 +1046,10 @@ export default contract(made.view, { life: made.life })
 var run = (self2, job) => new Promise((ok) => {
   const c = fork(self2, [], { env: { ...process.env, ANTT_ONE: "1", NODE_ENV: "development", TZ: "UTC" }, stdio: ["ignore", "ignore", "pipe", "ipc"] });
   let err = "", got = null;
-  const clock = setTimeout(() => {
-    got ??= { error: "it took longer than two minutes" };
+  const minutes = job.minutes ?? 2, clock = setTimeout(() => {
+    got ??= { error: `it took longer than ${minutes} minutes` };
     c.kill();
-  }, 12e4);
+  }, minutes * 6e4);
   c.stderr.on("data", (d) => {
     err += d;
   });

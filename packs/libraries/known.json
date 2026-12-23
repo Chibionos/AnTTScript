@@ -4,5 +4,11 @@
     "select/resetGoesBack": "https://github.com/mui/base-ui/issues/6206",
     "switch/resetGoesBack": "https://github.com/mui/base-ui/issues/1346",
     "radio-group/resetGoesBack": "https://github.com/mui/base-ui/issues/1346"
+  },
+  "headless": {
+    "checkbox/resetGoesBack": "https://github.com/tailwindlabs/headlessui/pull/3240",
+    "switch/resetGoesBack": "https://github.com/tailwindlabs/headlessui/pull/3240",
+    "radio-group/resetGoesBack": "https://github.com/tailwindlabs/headlessui/pull/3240",
+    "listbox/resetGoesBack": "https://github.com/tailwindlabs/headlessui/pull/3240"
   }
 }

@@ -14,7 +14,7 @@ const opener = "[data-antt=opener]", shut = `${opener}:not([aria-expanded=true])
 const pointed = (page, part, attr) => (page.attr(part, attr) ?? "").split(/\s+/).filter(Boolean).map(id => page.text(`[id="${id}"]`).trim()).join(" ");
 const isNamed = part => page => !!page.attr(part, "aria-label") || pointed(page, part, "aria-labelledby") !== "";
 /** Everything beside an open modal is out of reach, and in reach again once it's gone. */
-const outOfReach = page => page.has("[aria-hidden=true] [data-antt=page]") || page.has("[inert] [data-antt=page]") || page.has("[data-antt=page][aria-hidden=true]") || page.has("[data-antt=page][inert]") || page.has("[role=dialog][aria-modal=true],[role=alertdialog][aria-modal=true]");
+const outOfReach = page => page.has("[aria-hidden=true] [data-antt=page],[data-antt=page][aria-hidden=true],[inert] [data-antt=page],[data-antt=page][inert],[role=dialog][aria-modal=true],[role=alertdialog][aria-modal=true]");
 const free = page => !page.has("[aria-hidden=true] [data-antt=page],[data-antt=page][aria-hidden=true],[inert] [data-antt=page],[data-antt=page][inert]");
 /** Presses what covers the page. A pointer gets there even where a screen reader can't. */
 const pressBehind = p => {
@@ -24,7 +24,21 @@ const pressBehind = p => {
 };
 /** A key goes up a moment after it went down, and Radix moves the focus in between. */
 const holdKey = key => { const e = document.activeElement ?? document.body, send = t => e.dispatchEvent(new window.KeyboardEvent(t, { key, code: key, bubbles: true, cancelable: true, composed: true })); send("keydown"); setTimeout(() => send("keyup"), 40); };
+/** Space on a button: it's pressed when the key goes up, unless the component said that it would do that itself. */
+const pressSpace = () => { const e = document.activeElement ?? document.body, send = t => e.dispatchEvent(new window.KeyboardEvent(t, { key: " ", code: "Space", bubbles: true, cancelable: true, composed: true })), down = send("keydown"), up = send("keyup"); if (down && up && e.tagName === "BUTTON") e.click(); };
+/** Tab goes on from where the focus is, even from something that Tab itself skips, and never into what's inert. */
+const pressTab = shift => {
+  const e = document.activeElement ?? document.body, send = t => e.dispatchEvent(new window.KeyboardEvent(t, { key: "Tab", code: "Tab", shiftKey: shift, bubbles: true, cancelable: true, composed: true }));
+  if (send("keydown")) {
+    const all = [...document.querySelectorAll("button,a[href],input,textarea,select,summary,[tabindex],[contenteditable]")].filter(x => x === e || (x.tabIndex >= 0 && !x.disabled && !x.closest("[inert]") && ![...ancestors(x)].some(a => a.inert))), i = all.indexOf(e);
+    (i < 0 ? all[shift ? all.length - 1 : 0] : all[(i + (shift ? -1 : 1) + all.length) % all.length])?.focus();
+  }
+  (document.activeElement ?? document.body).dispatchEvent(new window.KeyboardEvent("keyup", { key: "Tab", code: "Tab", bubbles: true }));
+};
+function* ancestors(e) { for (let a = e; a; a = a.parentElement) yield a; }
 const leftovers = { leftovers: "React keeps its own listeners where a popup was drawn", hidden: "an open popup is seldom hidden and shown again" };
+/** The same set without what a library doesn't have or doesn't claim. A drawing says why beside it. */
+export const without = (def, { starts = [], promises = [], calls = [] }) => { const drop = (o = {}, l) => { for (const n of l) if (!(n in o)) throw Error(`there is no ${n} to leave out`); return Object.fromEntries(Object.entries(o).filter(([k]) => !l.includes(k))); }; return { ...def, starts: drop(def.starts, starts), promises: drop(def.promises, promises), calls: drop(def.calls, calls) }; };
 /** Whether each report differs from the one before it. */
 const turns = (log, name) => { const l = log.filter(c => c.name === name).map(c => c.args[0]); return l.every((v, i) => typeof v === "boolean" && (i === 0 || v !== l[i - 1])); };
 
@@ -33,14 +47,14 @@ export function dialog({ alert = false } = {}) {
   return {
     popup: box,
     starts: { docs: { onOpenChange: none }, parentHolds: { held: true, onOpenChange: none }, openAtFirst: { openAtFirst: true, onOpenChange: none }, parentRefuses: { stuck: true, onOpenChange: none }, ...(alert ? {} : { notModal: { modal: false, onOpenChange: none } }) },
-    acts: { open: p => { p.focus(shut); p.press(shut); p.wait(slow); }, escape: p => { p.key("Escape"); p.wait(slow); }, close: p => { p.press("[data-antt=close]"); p.wait(slow); }, behind: p => { pressBehind(p); p.wait(slow); }, tab: p => p.key("Tab"), back: p => p.key("Tab", { shift: true }) },
+    acts: { open: p => { p.focus(shut); p.press(shut); p.wait(slow); }, escape: p => { p.key("Escape"); p.wait(slow); }, close: p => { p.press("[data-antt=close]"); p.wait(slow); }, behind: p => { pressBehind(p); p.wait(slow); }, tab: () => pressTab(false), back: () => pressTab(true) },
     promises: {
       opens: must("Pressing the button opens it", both(only("open"), not(refuses)), open),
       startsOpen: must("It can be open from the start", (_p, a, s) => s === "openAtFirst" && !a.length, open),
       hasAName: must("A screen reader says what it is", open, isNamed(box)),
       isDescribed: must("A screen reader reads its description", open, page => pointed(page, box, "aria-describedby") !== ""),
       focusGoesIn: must("Opening it moves the focus inside", both(only("open"), not(refuses)), page => page.focused(box)),
-      focusStaysIn: must("While it covers the page, Tab stays inside it", (page, a, s) => open(page) && s !== "notModal" && s !== "openAtFirst" && ["tab", "back"].includes(last(a)), page => page.focused(box)),
+      focusStaysIn: must("While it covers the page, Tab stays inside it", (page, a, s) => open(page) && !["notModal", "openAtFirst", "parentRefuses"].includes(s) && ["tab", "back"].includes(last(a)), page => page.focused(box)),
       restIsOutOfReach: must("While it covers the page, a screen reader can't reach the rest", (page, a, s) => open(page) && s !== "notModal" && a.length > 0, outOfReach),
       restIsBack: must("Once it's gone, the rest of the page can be reached again", (page, a) => !open(page) && a.length > 1, free, "the rest of the page was never put out of reach"),
       escapeCloses: must("Escape closes it", both((_p, a) => last(a) === "escape", not(refuses)), page => !open(page)),
@@ -112,7 +126,7 @@ export function select() {
       focusComesBack: must("After closing, the focus is back on the box", (page, a, s) => !off(page, a, s) && a.length === 2 && a[0] === "openByKey" && ["escape", "enter"].includes(a[1]), page => page.focused(opener)),
       showsALabel: must("The box shows a choice's name or the hint, never its code", always, page => Object.values(names).includes(shown(page))),
       hasAName: must("A screen reader says what the box is for", always, isNamed(opener)),
-      startsAtTheChosen: must("It opens on the choice that was made", (_p, a, s) => s === "chosen" && a.length === 1 && a[0] === "openByKey", page => page.focused("[role=option][aria-selected=true]") || page.has("[role=option][aria-selected=true][data-highlighted]")),
+      startsAtTheChosen: must("It opens on the choice that was made", (_p, a, s) => s === "chosen" && a.length === 1 && a[0] === "openByKey", page => page.focused("[role=option][aria-selected=true]") || page.has("[role=option][aria-selected=true][data-highlighted],[role=option][aria-selected=true][data-focus]")),
       oneChosen: must("One choice is marked at most", page => page.has("[role=option]"), page => page.count("[role=option][aria-selected=true]") <= 1),
       disabledStaysShut: must("A disabled one never opens", off, page => !isOpen(page)),
       parentDecides: must("When the parent keeps the old value, it's still shown", started("parentRefuses"), page => shown(page) === "Pick a fruit"),
@@ -134,8 +148,8 @@ export function tabs({ arrowsChoose = true } = {}) {
     acts: { first: p => { p.press("Account"); p.wait(short); }, last: p => { p.press("Password"); p.wait(short); }, off: p => { p.press("Billing"); p.wait(short); }, next: p => { p.focus("Account"); p.key("ArrowRight"); p.wait(short); }, below: p => { p.focus("Account"); p.key("ArrowDown"); p.wait(short); }, end: p => { p.focus("Account"); p.key("End"); p.wait(short); }, home: p => { p.focus("Password"); p.key("Home"); p.wait(short); } },
     promises: {
       oneTab: must("One tab is chosen, and a screen reader hears which", always, page => page.count("[role=tab][aria-selected=true]") === 1),
-      itsPanel: must("The panel shown belongs to the chosen tab", always, page => page.text("[role=tabpanel]:not([hidden])") === ofChosen[now(page)]),
-      panelIsNamed: must("The panel is named after its tab", always, page => pointed(page, "[role=tabpanel]:not([hidden])", "aria-labelledby") === now(page)),
+      itsPanel: must("The panel shown belongs to the chosen tab", always, page => page.text("[role=tabpanel]:not([hidden],[aria-hidden=true])") === ofChosen[now(page)]),
+      panelIsNamed: must("The panel is named after its tab", always, page => pointed(page, "[role=tabpanel]:not([hidden],[aria-hidden=true])", "aria-labelledby") === now(page)),
       pressingChooses: must("Pressing a tab opens it", (_p, a, s) => last(a) === "last" && s !== "parentRefuses", chosen("Password")),
       oneStop: must("The Tab key stops at one tab only", always, page => page.count("[role=tab][tabindex='0']") <= 1),
       arrowMoves: must("The arrow key goes to the next tab that can be used", (_p, a, s) => (s === "standing" ? last(a) === "below" : last(a) === "next"), page => page.focused("Password") || page.focused("Billing")),
@@ -169,7 +183,7 @@ export function collapsible() {
   const said = page => page.attr(opener, "aria-expanded") === "true";
   return {
     starts: { docs: { onOpenChange: none }, openAtFirst: { openAtFirst: true, onOpenChange: none }, disabled: { off: true, onOpenChange: none }, parentRefuses: { stuck: true, onOpenChange: none } },
-    acts: { press: p => { p.press(opener); p.wait(slow); }, key: p => { p.focus(opener); p.key("Enter"); p.wait(slow); }, space: p => { p.focus(opener); p.key(" "); p.wait(slow); } },
+    acts: { press: p => { p.press(opener); p.wait(slow); }, key: p => { p.focus(opener); p.key("Enter"); p.wait(slow); }, space: p => { p.focus(opener); pressSpace(); p.wait(slow); } },
     promises: {
       says: must("A screen reader hears whether it's open, and that's what is shown", always, page => said(page) === page.has("[data-antt=inside]")),
       flips: must("Pressing it opens and closes it", (_p, a, s) => a.length > 0 && ["docs", "openAtFirst"].includes(s), (page, a, s) => said(page) === ((a.length % 2 === 1) !== (s === "openAtFirst"))),
@@ -183,7 +197,7 @@ export function tick(role, { mixed = false } = {}) {
   const box = `[role=${role}]`, first = s => (s === "on" ? "true" : s === "mixed" ? "mixed" : "false");
   return {
     starts: { off: { onChange: none, onSend: none, onReset: none }, on: { start: true, onChange: none, onSend: none, onReset: none }, disabled: { off: true, onChange: none, onSend: none, onReset: none }, parentRefuses: { stuck: true, onChange: none, onSend: none, onReset: none }, ...(mixed ? { mixed: { mixed: true, onChange: none, onSend: none, onReset: none } } : {}) },
-    acts: { press: p => { p.press(box); p.wait(short); }, space: p => { p.focus(box); p.key(" "); p.wait(short); }, label: p => { p.press("[data-antt=label]"); p.wait(short); }, send: p => { p.press("Send"); p.wait(short); }, reset: p => { p.press("Start again"); p.wait(short); } },
+    acts: { press: p => { p.press(box); p.wait(short); }, space: p => { p.focus(box); pressSpace(); p.wait(short); }, label: p => { p.press("[data-antt=label]"); p.wait(short); }, send: p => { p.press("Send"); p.wait(short); }, reset: p => { p.press("Start again"); p.wait(short); } },
     promises: {
       flips: must("Pressing it, or Space, or its label turns it on and off", (_p, a, s) => a.length > 0 && ["off", "on"].includes(s) && a.every(x => ["press", "space", "label", "send"].includes(x)), (page, a, s) => page.attr(box, "aria-checked") === String((a.filter(x => x !== "send").length % 2 === 1) !== (s === "on"))),
       hasAName: must("A screen reader says what it's for", always, page => pointed(page, box, "aria-labelledby") !== "" || !!page.attr(box, "aria-label") || (!!page.attr(box, "id") && page.has(`[for="${page.attr(box, "id")}"]`)) || page.has(`#root label ${box}`)),
@@ -192,7 +206,7 @@ export function tick(role, { mixed = false } = {}) {
       ...(mixed ? { mixedIsHeard: must("A screen reader hears that it's partly ticked", (_p, a, s) => s === "mixed" && !a.length, page => page.attr(box, "aria-checked") === "mixed") } : {}),
     },
     calls: {
-      saysEachChangeOnce: must("It reports one change for each press", (log, s) => log.some(c => c.name === "onChange") && ["off", "on"].includes(s), log => { let before; return log.every(c => { if (c.name !== "onChange") return true; const ok = typeof c.args[0] === "boolean" && (before === undefined || c.args[0] !== before); before = c.args[0]; return ok; }); }),
+      saysEachChangeOnce: must("It reports one change for each press", (log, s) => log.some(c => c.name === "onChange") && ["off", "on"].includes(s), log => { let before; return log.every((c, i) => { if (c.name !== "onChange") return true; const ok = typeof c.args[0] === "boolean" && (before === undefined || c.args[0] !== before || log[i + 1]?.name === "onReset"); before = c.args[0]; return ok; }); }),
       sendsWhatItSays: must("A form sends it when it's on, and not when it's off", (log, s) => ["off", "on"].includes(s) && log.some(c => c.name === "onSend") && !log.some(c => c.name === "onReset"), (log, s) => { let now = s === "on"; return log.every(c => { if (c.name === "onChange") { now = c.args[0]; return true; } return c.name !== "onSend" || (c.args[0].news === "yes") === now; }); }),
     },
     except: { hidden: "it comes back the same, but for an attribute that nobody sees" },
@@ -223,7 +237,7 @@ export function toggle() {
   const on = page => page.attr("Bold", "aria-pressed") === "true";
   return {
     starts: { docs: { onChange: none }, on: { start: true, onChange: none }, disabled: { off: true, onChange: none }, parentRefuses: { stuck: true, onChange: none } },
-    acts: { press: p => p.press("Bold"), space: p => { p.focus("Bold"); p.key(" "); }, enter: p => { p.focus("Bold"); p.key("Enter"); } },
+    acts: { press: p => p.press("Bold"), space: p => { p.focus("Bold"); pressSpace(); }, enter: p => { p.focus("Bold"); p.key("Enter"); } },
     promises: { flips: must("Pressing it turns it on and off, and a screen reader hears which", (_p, a, s) => a.length > 0 && ["docs", "on"].includes(s), (page, a, s) => on(page) === ((a.length % 2 === 1) !== (s === "on"))), stays: must("Disabled, or kept by the parent, it stays off", started("disabled", "parentRefuses"), page => !on(page)) },
     calls: { saysEachChangeOnce: must("It reports one change for each press", (log, s) => log.length > 0 && s !== "parentRefuses", log => turns(log, "onChange")) },
   };

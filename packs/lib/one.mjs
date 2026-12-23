@@ -11,8 +11,8 @@ const make = `
 import * as React from "react"
 const seen = globalThis.__antt ??= { met: {} }
 const met = (start, k) => { const at = start + " " + k; seen.met[at] = (seen.met[at] ?? 0) + 1 }
-/** jsdom draws nothing, so nothing is ever at a point. The one-time code box asks. */
-const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") document.elementFromPoint ??= () => null; return React.createElement(Inner, p) }
+/** jsdom draws nothing, so nothing is ever at a point, and it has no innerText. */
+const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") { document.elementFromPoint ??= () => null; if (!("innerText" in HTMLElement.prototype)) Object.defineProperty(HTMLElement.prototype, "innerText", { configurable: true, get() { return this.textContent } }) } return React.createElement(Inner, p) }
 export function make(def, ui, more) {
   const keeps = {}, calls = {}
   for (const [k, p] of Object.entries(def.promises)) keeps[k] = (page, acts, start) => { if (!p.when(page, acts, start)) return true; met(start, k); return p.holds(page, acts, start) }
@@ -43,7 +43,7 @@ export default contract(made.view, { life: made.life })
 /** `self` is the file that was started, which has to call `answer` first. */
 export const run = (self, job) => new Promise(ok => {
   const c = fork(self, [], { env: { ...process.env, ANTT_ONE: "1", NODE_ENV: "development", TZ: "UTC" }, stdio: ["ignore", "ignore", "pipe", "ipc"] });
-  let err = "", got = null; const clock = setTimeout(() => { got ??= { error: "it took longer than two minutes" }; c.kill(); }, 120_000);
+  let err = "", got = null; const minutes = job.minutes ?? 2, clock = setTimeout(() => { got ??= { error: `it took longer than ${minutes} minutes` }; c.kill(); }, minutes * 60_000);
   c.stderr.on("data", d => { err += d; }); c.on("message", m => { got = m; }); c.on("exit", () => { clearTimeout(clock); ok(got ?? { error: `it stopped: ${err.trim().split("\n").find(l => /Error/.test(l)) ?? "no reason given"}` }); });
   c.send(job);
 });
