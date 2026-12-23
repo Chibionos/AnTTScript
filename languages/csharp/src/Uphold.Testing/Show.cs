@@ -20,12 +20,18 @@ internal static class Show
     public static string Name(Type t)
     {
         if (Words.TryGetValue(t, out var word)) return word;
-        if (t.IsArray) return Name(t.GetElementType()!) + "[]";
+        if (t.IsArray) return $"{Name(t.GetElementType()!)}[{new string(',', t.GetArrayRank() - 1)}]";
         if (Nullable.GetUnderlyingType(t) is { } inner) return Name(inner) + "?";
         var name = t.Name.Split('`')[0];
         if (t.IsGenericType) name += $"<{string.Join(", ", t.GetGenericArguments().Skip(t.DeclaringType?.GetGenericArguments().Length ?? 0).Select(Name))}>";
         return t is { IsNested: true, IsGenericParameter: false } && !t.DeclaringType!.IsDefined(typeof(CompilerGeneratedAttribute)) ? $"{Name(t.DeclaringType!)}.{name}".Replace("<>.", ".") : name.Replace("<>", "");
     }
+
+    /// <summary>An exception with its message, and what is behind it when it only wraps another.</summary>
+    public static string Error(Exception e) => $"{e.GetType().Name}: {e.Message.ReplaceLineEndings(" ")}{(e is TargetInvocationException or TypeInitializationException or AggregateException && e.InnerException is { } inner ? $" It was {Error(inner)}" : "")}";
+
+    /// <summary>An exception and those behind it.</summary>
+    public static IEnumerable<Exception> Behind(Exception? e) { for (; e is not null; e = e.InnerException) yield return e; }
 
     public static string Quote(string s)
     {
@@ -60,8 +66,9 @@ internal static class Show
             case long or uint or ulong or int or short or byte or sbyte or ushort or BigInteger: return ((IFormattable)value).ToString(null, invariant);
             case DateTime t: return $"{t.ToString("yyyy-MM-ddTHH:mm:ss.FFFFFFF", invariant)}{(t.Kind == DateTimeKind.Utc ? "Z" : "")}";
             case IFormattable f when Effects.IsFramework(value.GetType().Assembly): return f.ToString(null, invariant);
+            case Type { IsGenericTypeDefinition: true } t: return $"typeof({Name(t).Split('<')[0]}<{new string(',', t.GetGenericArguments().Length - 1)}>)";
             case Type t: return $"typeof({Name(t)})";
-            case Exception e: return $"{e.GetType().Name}: {e.Message}";
+            case Exception e: return Error(e);
             case StringBuilder b: return $"StringBuilder {Quote(b.ToString())}";
             case Delegate d when StandIn.Behind(d) is { } who: return who.ToString();
             case Delegate: return "a function";

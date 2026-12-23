@@ -41,6 +41,23 @@ public class CheckerTests
 
     [Fact] public void Files_behind_an_interface_are_seen_too() => Assert.Contains("files", Left("interface IOut { void Put(string s); } class Disk : IOut { public void Put(string s) => File.AppendAllText(\"x\", s); } static class C { static int F(string s) { Total(); IOut o = new Disk(); o.Put(s); return 1; } }"));
     [Fact] public void The_network_is_never_used() => Assert.Contains("network", Left("static class C { static async Task<string> F(string s) { Total(); using var c = new System.Net.Http.HttpClient(); return await c.GetStringAsync(s); } }"));
+    [Fact] public void A_client_with_a_handler_of_its_own_isnt_the_network() => Kept("class Fake : System.Net.Http.HttpMessageHandler { protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage r, CancellationToken c) => Task.FromResult(new System.Net.Http.HttpResponseMessage { Content = new System.Net.Http.StringContent(\"ok\") }); } static class C { static async Task<string> F(int n) { Ensures((string r) => r == \"ok\"); using var c = new System.Net.Http.HttpClient(new Fake()); return await c.GetStringAsync(\"http://a.example/\"); } }");
+    [Fact] public void A_client_that_someone_hands_in_could_be_the_network() => Assert.Equal(Status.NotChecked, One("static class C { static async Task<string> F(System.Net.Http.HttpClient c) { Total(); return await c.GetStringAsync(\"http://a.example/\"); } }").Status);
+    [Fact] public void A_function_that_is_only_stored_doesnt_count() => Kept("class Box { public readonly Lazy<string> Text = new(() => File.ReadAllText(\"x\")); public int N = 1; } static class C { static int F(int n) { Total(); return new Box().N; } }");
+    [Fact] public void A_stored_function_counts_once_its_kind_is_run() => Assert.Contains("files", Left("class Box { public readonly Lazy<string> Text = new(() => File.ReadAllText(\"x\")); } static class C { static int F(int n) { Total(); return new Box().Text.Value.Length; } }"));
+    [Fact] public void And_when_it_goes_through_a_variable() => Assert.Contains("files", Left("static class C { static int F(int n) { Total(); Func<int, string> f = _ => File.ReadAllText(\"x\"); return n == 1 ? f(n).Length : 0; } }"));
+    [Fact] public void And_when_the_framework_runs_it() => Assert.Contains("files", Left("static class C { static int F(int[] xs) { Total(); return xs.Select(x => File.ReadAllText(\"x\")).Count(); } }"));
+    [Fact] public void And_when_an_event_raises_it() => Assert.Contains("files", Left("class Bell { public event Action? Rung; public void Ring() => Rung?.Invoke(); } static class C { static int F(int n) { Total(); var b = new Bell(); b.Rung += () => File.Delete(\"x\"); b.Ring(); return n; } }"));
+    [Fact] public void Making_an_argument_never_touches_files()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"uphold-{Guid.NewGuid():N}");
+        Left($"public class Log {{ public Log() => File.WriteAllText(@\"{path}\", \"\"); public int N => 1; }} static class C {{ static int F(Log log) {{ Total(); return log.N; }} }}");
+        Assert.False(File.Exists(path));
+    }
+    [Fact] public void An_exception_that_wraps_another_shows_both() => Assert.Contains("It was FormatException", One("static class Set { public static readonly int N = int.Parse(\"x\"); } static class C { static int F(int n) { Total(); return Set.N; } }").Broken[0].Message);
+    [Fact] public void Arrays_and_open_types_are_written_as_in_the_code() => Assert.Equal("C.L(typeof(int[,]), typeof(Dictionary<,>))", One("static class C { [Law] static bool L([Given(typeof(int[,]))] Type a, [Given(typeof(Dictionary<,>))] Type b) => a == b; }").Broken[0].Given);
+    [Fact] public void A_law_keeps_its_own_name() => Assert.Equal("C.get_is_short", One("static class C { [Law] static bool get_is_short(int n) => true; }").Name);
+
     [Fact] public void Something_to_do_never_passes() => Assert.Contains("rounding", Left("static class C { static int F(int n) { Todo(\"say what rounding does\"); return n; } }"));
     [Fact] public void No_allowed_case_never_passes() => Assert.Contains("no case", Left("static class C { static int F(int n) { Requires(n > 5 && n < 5); return n; } }"));
     [Fact] public void A_type_it_cant_make_never_passes() => Assert.Contains("stack", Left("static class C { static int F(ReadOnlySpan<char> s) { Total(); return s.Length; } }"));

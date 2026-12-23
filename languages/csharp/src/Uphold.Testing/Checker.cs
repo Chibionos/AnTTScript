@@ -237,7 +237,7 @@ internal static class Checker
                 kept = Kept;
             }
             catch (Exception e) when (e is NoValues or CantTry) { why = e.Message; }
-            catch (Exception e) { why = $"the checker tripped over it, {e.GetType().Name}: {e.Message}"; }
+            catch (Exception e) { why = $"the checker tripped over it, {Show.Error(e)}"; }
             finally { End(); }
             lock (this) { if (!Stop) { Kept = kept && why is null; Why ??= why; } }
         }
@@ -402,7 +402,7 @@ internal static class Checker
                 {
                     var holds = false;
                     var more = "";
-                    try { holds = test(value); } catch (Exception e) { more = $", and the rule itself failed with {e.GetType().Name}: {e.Message}"; }
+                    try { holds = test(value); } catch (Exception e) { more = $", and the rule itself failed with {Show.Error(e)}"; }
                     if (!holds) { Add(new(name, $"it is now {Show.Value(value)}{more}") { Given = next.Made.Text }); return; }
                 }
                 if (next.Deep == 3) continue;
@@ -478,7 +478,7 @@ internal static class Checker
                 if (Late || Broken.Any(b => b.Promise == name)) return;
                 string? message;
                 Begin(() => string.Join(", ", of.Select(m => m.Text)));
-                try { message = law(); } catch (Exception e) when (e is not CantTry) { message = $"it threw {e.GetType().Name}: {e.Message}"; }
+                try { message = law(); } catch (Exception e) when (e is not CantTry) { message = $"it threw {Show.Error(e)}"; }
                 End();
                 Cases++;
                 if (message is not null) Add(new(name, message) { Given = string.Join(", ", of.Select(m => m.Text)) });

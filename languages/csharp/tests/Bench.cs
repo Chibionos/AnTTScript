@@ -19,10 +19,10 @@ internal static class Bench
 
     public static string Examples([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "examples");
 
-    public static CSharpCompilation Compile(string code, string path = "Code.cs")
+    public static CSharpCompilation Compile(string code, string path = "Code.cs", params MetadataReference[] more)
     {
         var options = new CSharpParseOptions(LanguageVersion.Latest, preprocessorSymbols: ["DEBUG"]);
-        var made = CSharpCompilation.Create($"Case{Guid.NewGuid():N}", [CSharpSyntaxTree.ParseText(Usings, options, encoding: System.Text.Encoding.UTF8), CSharpSyntaxTree.ParseText(code, options, path, System.Text.Encoding.UTF8)], References,
+        var made = CSharpCompilation.Create($"Case{Guid.NewGuid():N}", [CSharpSyntaxTree.ParseText(Usings, options, encoding: System.Text.Encoding.UTF8), CSharpSyntaxTree.ParseText(code, options, path, System.Text.Encoding.UTF8)], [.. References, .. more],
             new(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, optimizationLevel: OptimizationLevel.Debug));
         var errors = made.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         return errors.Count == 0 ? made : throw new InvalidOperationException(string.Join("\n", errors));

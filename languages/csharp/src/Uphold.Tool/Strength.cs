@@ -31,6 +31,7 @@ internal static class Strength
     public static int Run(string file, string? promises, string? only)
     {
         var (seen, missed) = (0, 0);
+        void Going() { if (!Console.IsErrorRedirected) Console.Error.Write($"\r{seen} changes tried, {missed} not noticed "); }
         for (var from = 0; ;)
         {
             var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
@@ -45,6 +46,7 @@ internal static class Strength
                 from++;
                 seen++;
                 if (line.StartsWith("\u0001missed", StringComparison.Ordinal)) { missed++; Console.WriteLine(line[7..]); }
+                Going();
             }
             child.WaitForExit();
             if (child.ExitCode == 0) break;
@@ -106,7 +108,12 @@ internal static class Strength
         var home = Path.GetDirectoryName(written.FirstOrDefault() ?? file);
         while (home is not null && Directory.GetFiles(home, "*.csproj").Length == 0) home = Path.GetDirectoryName(home);
         if (home is null) throw new FileNotFoundException("no project beside the source files");
-        bool Built(string p) => Path.GetRelativePath(home, p).Split('/', '\\')[0] is "bin" or "obj";
+        // Another project in a folder of its own, as a test project may be, isn't part of this one.
+        bool Built(string p)
+        {
+            for (var at = Path.GetDirectoryName(p); at is not null && at != home; at = Path.GetDirectoryName(at)) if (Directory.GetFiles(at, "*.csproj").Length > 0) return true;
+            return Path.GetRelativePath(home, p).Split('/', '\\')[0] is "bin" or "obj";
+        }
         var globals = Directory.Exists(Path.Combine(home, "obj")) ? Directory.GetFiles(Path.Combine(home, "obj"), "*.GlobalUsings.g.cs", SearchOption.AllDirectories).Take(1) : [];
         var files = Directory.GetFiles(home, "*.cs", SearchOption.AllDirectories).Where(p => !Built(p)).Concat(globals).Distinct();
         var parse = new CSharpParseOptions(LanguageVersionFacts.TryParse(options.GetValueOrDefault("language-version"), out var v) ? v : LanguageVersion.Latest, preprocessorSymbols: options.GetValueOrDefault("define")?.Split(',') ?? ["DEBUG"]);

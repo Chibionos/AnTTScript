@@ -110,12 +110,31 @@ internal static class Program
 internal sealed class Beside(string file, string? instead = null, byte[]? image = null) : AssemblyLoadContext("checked", isCollectible: false)
 {
     private readonly AssemblyDependencyResolver _resolver = new(file);
+    private readonly Dictionary<string, string> _packages = Packages(file);
 
     protected override Assembly? Load(AssemblyName name)
     {
         if (name.Name is "Uphold" or "Uphold.Testing") return Default.LoadFromAssemblyName(new AssemblyName(name.Name));
         if (image is not null && name.Name == instead) return LoadFromStream(new MemoryStream(image));
         var near = _resolver.ResolveAssemblyToPath(name) ?? Path.Combine(Path.GetDirectoryName(file)!, name.Name + ".dll");
+        if (!File.Exists(near) && _packages.TryGetValue(name.Name ?? "", out var kept)) near = kept;
         return File.Exists(near) ? LoadFromAssemblyPath(near) : null;
+    }
+
+    /// <summary>A library's build leaves its NuGet packages where they are, and only names them in FILE.deps.json.</summary>
+    private static Dictionary<string, string> Packages(string file)
+    {
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var listed = Path.ChangeExtension(file, ".deps.json");
+        if (!File.Exists(listed)) return found;
+        var home = Environment.GetEnvironmentVariable("NUGET_PACKAGES") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+        var root = JsonDocument.Parse(File.ReadAllText(listed)).RootElement;
+        if (!root.TryGetProperty("targets", out var targets) || !root.TryGetProperty("libraries", out var libraries)) return found;
+        foreach (var target in targets.EnumerateObject())
+            foreach (var library in target.Value.EnumerateObject())
+                if (library.Value.TryGetProperty("runtime", out var files) && libraries.TryGetProperty(library.Name, out var about) && about.TryGetProperty("path", out var path))
+                    foreach (var f in files.EnumerateObject())
+                        if (Path.Combine(home, path.GetString()!, f.Name) is var full && File.Exists(full)) found.TryAdd(Path.GetFileNameWithoutExtension(f.Name), full);
+        return found;
     }
 }

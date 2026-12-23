@@ -347,6 +347,7 @@ internal sealed class Pool(Hints hints, Assembly near, Func<object?, bool> keeps
             var ps = maker.GetParameters();
             if (ps is [{ } only] && only.ParameterType == t || ps.Any(p => p.ParameterType.IsPointer)) continue;
             if (typeof(Delegate).IsAssignableFrom(t)) continue;
+            if (Effects.Hurts(maker)) { why = $"making a {name} uses files, the network or another program"; continue; }
             List<List<Made>> pools = [];
             try { foreach (var p in ps) pools.Add(new Pool(hints, near, keeps) { }.For(p, null, deep + 1)); }
             catch (NoValues e) { why = e.Message; continue; }

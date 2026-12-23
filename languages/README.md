@@ -2,7 +2,12 @@
 
 [Rattle](../README.md) proves that a program does what it says. It also asks you to write the program in Rattle. This folder keeps your language and brings over what it can.
 
-**Python works today.** An AI agent that wasn't told about any bug wrote promises for eight popular packages, and they [caught 17 of 40 real bugs](python/bugs/README.md). The strictest type checkers and linters pointed at 2.
+**Python and C# work today.** AI agents that weren't told about any bug wrote promises for eight popular packages in each language:
+
+| | Real bugs caught, of 40 | Same bugs, by the strictest type checkers and linters | Promises that were wrong or out of date | A broken promise shows in |
+| --- | --- | --- | --- | --- |
+| [Python](python/README.md) | [17](python/bugs/README.md) | 2 | 9 of 397 | pytest, mypy |
+| [C#](csharp/README.md) | [20](csharp/bugs/README.md) | 2 | 4 of 1,253 | the build, tests |
 
 > [!NOTE]
 > An independent project, not made or endorsed by Anthropic. Early, and not published to any registry. It has the same Apache 2.0 licence as the rest of this fork.
@@ -28,10 +33,10 @@ The first one turned out to be worth the most. [What the languages share](shared
 | **Rust** | [Verus](https://github.com/verus-lang/verus) for full contracts, [Kani](https://github.com/model-checking/kani) for quick bounded checks | The closest to Rattle: ownership is there already, and AWS uses Verus for its access decisions | Async and ordinary web code. The proof stops at the source | No. They are commands of their own, tied to one compiler version. A macro runs in every build, and sees only syntax |
 | **Go** | [Gobra](https://github.com/viperproject/gobra) for the core logic, the built-in fuzzer for the rest | Proofs with the code left as it is, data races included | Cheap ownership. Gobra needed [about 3.6 lines of notes for each line](https://arxiv.org/pdf/2612.07538) of a real router | No. `go vet -vettool` is a command of its own |
 | **Java** | [JVerify](https://github.com/strata-org/jverify) once it reads more, [OpenJML](https://www.openjml.org) until then | Contracts as plain Java calls | JVerify reads only static methods on integers and booleans so far. OpenJML keeps contracts in comments, and is GPL | Yes, as a [`javac` plugin](https://docs.oracle.com/en/java/javase/21/docs/api/jdk.compiler/com/sun/source/util/Plugin.html), through a supported interface |
-| **C#** | [CsCheck](https://github.com/AnthonyLloyd/CsCheck) to try cases, [CsVerify](https://github.com/ashalkhakov/CsVerify) for proofs | Contracts, which .NET lost when Code Contracts was dropped | A proven prover. CsVerify is a month old on NuGet and has one author | Yes, as a [Roslyn analyzer](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview), in the editor too |
+| **C#** | [`uphold`](csharp/README.md) | Promises as plain calls, tried on small cases by the build itself, then by your tests. .NET lost its contracts when Code Contracts was dropped | Ownership, and proofs. [CsVerify](https://github.com/ashalkhakov/CsVerify) could bring them, but it's a month old, has one author, and we haven't tried it | Yes, as a [Roslyn analyzer](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview). 13 of 17 broken examples stop an ordinary `dotnet build` |
 | **TypeScript** | [AnTTScript](../anttscript/README.md) | Promises about screens as well as functions | The same as Python | Not in `tsc`, which takes no checks from outside. A command beside it |
 
-We read these tools' own pages on December 22, 2026, and ran only the Python ones.
+We read these tools' own pages on December 22, 2026, and ran only the ones for Python, and `uphold` for C#.
 
 ## Why not build it into the compiler?
 
@@ -41,6 +46,6 @@ Trying cases runs your code, and a prover can take minutes. So let the build sho
 
 ## What comes next
 
-**C#.** It's the one place where a broken promise can stop the normal build and show in the editor through a published interface, where there is a maintained tool to try cases with, and where nothing established does this today. CsVerify can become the proving half if its proofs hold up against seeded mistakes, which is the first thing to test.
+**Rust**, where there's little to build: the skill, the report and the scoring around Kani and Verus. Java waits for JVerify. Go waits for someone with code worth 3.6 lines of notes a line.
 
-**Then Rust**, where there's little to build: the skill, the report and the scoring around Kani and Verus. Java waits for JVerify. Go waits for someone with code worth 3.6 lines of notes a line.
+For C#, a prover. The first thing to test is whether CsVerify's proofs hold up against seeded mistakes.

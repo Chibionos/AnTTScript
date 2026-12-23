@@ -1,0 +1,402 @@
+[
+ {
+  "id": 1,
+  "package": "Microsoft.Identity.Client",
+  "repository": "AzureAD/microsoft-authentication-library-for-dotnet",
+  "commit": "f9eac2038",
+  "title": "Fix per-key refresh-token partitioning and preserve cached sessions (#6341)",
+  "before": "4.93.0",
+  "after": "4.94.0",
+  "result": "known"
+ },
+ {
+  "id": 2,
+  "package": "Microsoft.Identity.Client",
+  "repository": "AzureAD/microsoft-authentication-library-for-dotnet",
+  "commit": "2b3161b85",
+  "title": "Fix authorization callback state validation and error-page encoding (#6294)",
+  "before": "4.92.0",
+  "after": "4.93.0",
+  "result": "known"
+ },
+ {
+  "id": 3,
+  "package": "Microsoft.Identity.Client",
+  "repository": "AzureAD/microsoft-authentication-library-for-dotnet",
+  "commit": "438f351a3",
+  "title": "Fix token cache association for dynamic certificate providers (#6275)",
+  "before": "4.92.0",
+  "after": "4.93.0",
+  "result": "known"
+ },
+ {
+  "id": 4,
+  "package": "Microsoft.Identity.Client",
+  "repository": "AzureAD/microsoft-authentication-library-for-dotnet",
+  "commit": "d20302da0",
+  "title": "Fix coherent concurrent reads of externally serialized user caches (#6252)",
+  "before": "4.92.0",
+  "after": "4.93.0",
+  "result": "missed"
+ },
+ {
+  "id": 5,
+  "package": "Microsoft.Identity.Client",
+  "repository": "AzureAD/microsoft-authentication-library-for-dotnet",
+  "commit": "0991b2db5",
+  "title": "Fix regional managed identity attestation endpoint selection by Azure cloud (#6238)",
+  "before": "4.91.1",
+  "after": "4.92.0",
+  "result": "missed"
+ },
+ {
+  "id": 6,
+  "package": "Microsoft.OpenApi",
+  "repository": "microsoft/OpenAPI.NET",
+  "commit": "a4a4de6ed",
+  "title": "fix: improved external ref file loading (#3164)",
+  "before": "3.11.0",
+  "after": "3.11.1",
+  "result": "known"
+ },
+ {
+  "id": 7,
+  "package": "Microsoft.OpenApi",
+  "repository": "microsoft/OpenAPI.NET",
+  "commit": "4d59cb095",
+  "title": "fix(validations): include properties segment in ValidateSchemaPropertyHasValue pointer (#3165)",
+  "before": "3.11.0",
+  "after": "3.11.1",
+  "result": "caught"
+ },
+ {
+  "id": 8,
+  "package": "Microsoft.OpenApi",
+  "repository": "microsoft/OpenAPI.NET",
+  "commit": "d14d0a134",
+  "title": "fix(reader): reduce reference parsing memory allocations (#3171)",
+  "before": "3.11.0",
+  "after": "3.11.1",
+  "result": "caught"
+ },
+ {
+  "id": 9,
+  "package": "Microsoft.OpenApi",
+  "repository": "microsoft/OpenAPI.NET",
+  "commit": "d8f20e829",
+  "title": "fix(v3): retain full JSON pointer path on OpenAPI 3.0 schema references (#3155)",
+  "before": "3.11.0",
+  "after": "3.11.1",
+  "result": "caught"
+ },
+ {
+  "id": 10,
+  "package": "Microsoft.OpenApi",
+  "repository": "microsoft/OpenAPI.NET",
+  "commit": "a68f8bef1",
+  "title": "fix(models): preserve specification extensions in OpenApiPaths and OpenApiResponses copy constructors (#3162)",
+  "before": "3.11.0",
+  "after": "3.11.1",
+  "result": "caught"
+ },
+ {
+  "id": 11,
+  "package": "Google.Protobuf",
+  "repository": "protocolbuffers/protobuf",
+  "commit": "e4cbc79ab",
+  "title": "Fix minor typos (#17682)",
+  "before": "3.28.3",
+  "after": "3.29.0",
+  "result": "none"
+ },
+ {
+  "id": 12,
+  "package": "Google.Protobuf",
+  "repository": "protocolbuffers/protobuf",
+  "commit": "8beb9705e",
+  "title": "Fix delimited inheritance in all languages.",
+  "before": "3.27.5",
+  "after": "3.28.0",
+  "result": "never"
+ },
+ {
+  "id": 13,
+  "package": "Google.Protobuf",
+  "repository": "protocolbuffers/protobuf",
+  "commit": "91b7cf332",
+  "title": "Fix indention formatter for google.protobuf.Any (#16785)",
+  "before": "3.27.5",
+  "after": "3.28.0",
+  "result": "caught"
+ },
+ {
+  "id": 14,
+  "package": "Google.Protobuf",
+  "repository": "protocolbuffers/protobuf",
+  "commit": "b50ff6096",
+  "title": "C#: Fix discovery of oneof declarations in descriptor protos.",
+  "before": "3.27.5",
+  "after": "3.28.0",
+  "result": "known"
+ },
+ {
+  "id": 15,
+  "package": "Google.Protobuf",
+  "repository": "protocolbuffers/protobuf",
+  "commit": "72e0be103",
+  "title": "[csharp] Fix indentation for MapField with nested Messages (#15836)",
+  "before": "3.26.1",
+  "after": "3.27.0",
+  "result": "caught"
+ },
+ {
+  "id": 16,
+  "package": "FluentValidation",
+  "repository": "FluentValidation/FluentValidation",
+  "commit": "aab941955",
+  "title": "fix(CollectionPropertyRule): initialize context for CanExecute",
+  "before": "12.1.1",
+  "after": "12.2.0",
+  "result": "known"
+ },
+ {
+  "id": 17,
+  "package": "FluentValidation",
+  "repository": "FluentValidation/FluentValidation",
+  "commit": "ef4933f19",
+  "title": "Fix PropertyChain.IsChildChainOf for sibling chains that share a name prefix",
+  "before": "12.1.1",
+  "after": "12.2.0",
+  "result": "caught"
+ },
+ {
+  "id": 18,
+  "package": "FluentValidation",
+  "repository": "FluentValidation/FluentValidation",
+  "commit": "57061a26d",
+  "title": "fix: GetValues crashed at runtime in AOT builds",
+  "before": "12.1.1",
+  "after": "12.2.0",
+  "result": "missed"
+ },
+ {
+  "id": 19,
+  "package": "FluentValidation",
+  "repository": "FluentValidation/FluentValidation",
+  "commit": "fa9787a0d",
+  "title": "fix: reject inverted range when comparer returns negative other than -1",
+  "before": "12.1.1",
+  "after": "12.2.0",
+  "result": "caught"
+ },
+ {
+  "id": 20,
+  "package": "FluentValidation",
+  "repository": "FluentValidation/FluentValidation",
+  "commit": "f5ccb17ae",
+  "title": "Fix typo in Japanese translation (#2340)",
+  "before": "12.0.0",
+  "after": "12.1.0",
+  "result": "caught"
+ },
+ {
+  "id": 21,
+  "package": "OpenTelemetry.Api",
+  "repository": "open-telemetry/opentelemetry-dotnet",
+  "commit": "2e9fb1db9",
+  "title": "[Infra] Fix new code analysis warnings (#7405)",
+  "before": "1.16.0",
+  "after": "1.17.0",
+  "result": "none"
+ },
+ {
+  "id": 22,
+  "package": "OpenTelemetry.Api",
+  "repository": "open-telemetry/opentelemetry-dotnet",
+  "commit": "ddaa257e1",
+  "title": "[Api] Fix empty tracestate extraction (#7407)",
+  "before": "1.16.0",
+  "after": "1.17.0",
+  "result": "known"
+ },
+ {
+  "id": 23,
+  "package": "OpenTelemetry.Api",
+  "repository": "open-telemetry/opentelemetry-dotnet",
+  "commit": "5d74aeb51",
+  "title": "[API] Fix LogRecordAttributeList after Clear() call (#7102)",
+  "before": "1.15.2",
+  "after": "1.15.3",
+  "result": "caught"
+ },
+ {
+  "id": 24,
+  "package": "OpenTelemetry.Api",
+  "repository": "open-telemetry/opentelemetry-dotnet",
+  "commit": "a2b6372e5",
+  "title": "[API] Add propagation fuzz tests and fix findings (#7061)",
+  "before": "1.15.2",
+  "after": "1.15.3",
+  "result": "caught"
+ },
+ {
+  "id": 25,
+  "package": "OpenTelemetry.Api",
+  "repository": "open-telemetry/opentelemetry-dotnet",
+  "commit": "a065d9f09",
+  "title": "Fix StartSpan to clear Activity.Current when previous activity is stopped (#6991)",
+  "before": "1.15.0",
+  "after": "1.15.1",
+  "result": "caught"
+ },
+ {
+  "id": 26,
+  "package": "CsvHelper",
+  "repository": "JoshClose/CsvHelper",
+  "commit": "db2fce56f",
+  "title": "fix: dispose enumerator in CsvWriter.WriteRecordsAsync",
+  "before": "33.0.1",
+  "after": "33.1.0",
+  "result": "caught"
+ },
+ {
+  "id": 27,
+  "package": "CsvHelper",
+  "repository": "JoshClose/CsvHelper",
+  "commit": "f6683d001",
+  "title": "Fix UseDefaultOnConversionFailure behavior for nullable types when default value is null",
+  "before": "33.0.1",
+  "after": "33.1.0",
+  "result": "caught"
+ },
+ {
+  "id": 28,
+  "package": "CsvHelper",
+  "repository": "JoshClose/CsvHelper",
+  "commit": "ce6c8e6b2",
+  "title": "Fixed issue with writing where an IEnumerable was getting projected twice.",
+  "before": "32.0.1",
+  "after": "32.0.2",
+  "result": "caught"
+ },
+ {
+  "id": 29,
+  "package": "CsvHelper",
+  "repository": "JoshClose/CsvHelper",
+  "commit": "78a0ac9af",
+  "title": "Fixed issue with FastDynamicObject.CopyTo.",
+  "before": "32.0.0",
+  "after": "32.0.1",
+  "result": "caught"
+ },
+ {
+  "id": 30,
+  "package": "CsvHelper",
+  "repository": "JoshClose/CsvHelper",
+  "commit": "9a7f09346",
+  "title": "Fixed issue with `TypeConverter<T>` where `T` is `Nullable` did not work.",
+  "before": "31.0.2",
+  "after": "31.0.3",
+  "result": "caught"
+ },
+ {
+  "id": 31,
+  "package": "YamlDotNet",
+  "repository": "aaubry/YamlDotNet",
+  "commit": "58538f2f1",
+  "title": "Fix CVE-2026-142212",
+  "before": "18.1.1",
+  "after": "18.1.2",
+  "result": "caught"
+ },
+ {
+  "id": 32,
+  "package": "YamlDotNet",
+  "repository": "aaubry/YamlDotNet",
+  "commit": "61321668f",
+  "title": "Fix block scalar chomping for CRLF and newline-only values",
+  "before": "18.1.0",
+  "after": "18.1.1",
+  "result": "caught"
+ },
+ {
+  "id": 33,
+  "package": "YamlDotNet",
+  "repository": "aaubry/YamlDotNet",
+  "commit": "f43b596c1",
+  "title": "Fix inference of untagged numbers with underscores",
+  "before": "18.1.0",
+  "after": "18.1.1",
+  "result": "known"
+ },
+ {
+  "id": 34,
+  "package": "YamlDotNet",
+  "repository": "aaubry/YamlDotNet",
+  "commit": "f5d03fe96",
+  "title": "Fix InvalidOperationException when serializing a nullable static type",
+  "before": "18.1.0",
+  "after": "18.1.1",
+  "result": "known"
+ },
+ {
+  "id": 35,
+  "package": "YamlDotNet",
+  "repository": "aaubry/YamlDotNet",
+  "commit": "2fb518db3",
+  "title": "Fix literal scalar type inference",
+  "before": "18.1.0",
+  "after": "18.1.1",
+  "result": "caught"
+ },
+ {
+  "id": 36,
+  "package": "Autofac",
+  "repository": "autofac/Autofac",
+  "commit": "70f8a1484",
+  "title": "Fix findings from the StyleCop and Sonar updates",
+  "before": "9.3.4",
+  "after": "9.3.5",
+  "result": "none"
+ },
+ {
+  "id": 37,
+  "package": "Autofac",
+  "repository": "autofac/Autofac",
+  "commit": "6d74fde11",
+  "title": "Fix open generic multi-service registrations overriding later defaults (#1499)",
+  "before": "9.3.2",
+  "after": "9.3.3",
+  "result": "known"
+ },
+ {
+  "id": 38,
+  "package": "Autofac",
+  "repository": "autofac/Autofac",
+  "commit": "0f0be5811",
+  "title": "Merge pull request #1495 from npease18/fix/reflectionactivator-servicekey-scan",
+  "before": "9.3.1",
+  "after": "9.3.2",
+  "result": "none"
+ },
+ {
+  "id": 39,
+  "package": "Autofac",
+  "repository": "autofac/Autofac",
+  "commit": "66c7093f1",
+  "title": "Fix per-resolve closure allocation in resolve pipeline (#1493)",
+  "before": "9.3.0",
+  "after": "9.3.1",
+  "result": "none"
+ },
+ {
+  "id": 40,
+  "package": "Autofac",
+  "repository": "autofac/Autofac",
+  "commit": "434c93c86",
+  "title": "Fix #1446: skip event subscriptions in Module when virtual hooks are not overridden",
+  "before": "9.1.0",
+  "after": "9.2.0",
+  "result": "none"
+ }
+]

@@ -202,7 +202,7 @@ internal sealed class Case(Target target, ParameterInfo?[] parameters, Func<obje
         foreach (var (test, site) in hear.Delivers)
         {
             try { if (test(result)) continue; }
-            catch (Exception e) when (e is not (NotThisCase or CantTry)) { return new Broken(site.Rule, $"it returned {Show.Value(result)}, and the rule itself failed with {e.GetType().Name}: {e.Message}"); }
+            catch (Exception e) when (e is not (NotThisCase or CantTry)) { return new Broken(site.Rule, $"it returned {Show.Value(result)}, and the rule itself failed with {Show.Error(e)}"); }
             return new Broken(site.Rule, Came());
         }
         foreach (var rule in _target.About?.Deliveries ?? [])
@@ -240,7 +240,9 @@ internal sealed class Case(Target target, ParameterInfo?[] parameters, Func<obje
 
     private object? Threw(Exception error, Listener hear, Made[] row)
     {
-        Broken Broke(string promise, string more = "") => new(promise, $"it threw {error.GetType().Name}: {error.Message.ReplaceLineEndings(" ")}{more}") { At = Place(error) };
+        Broken Broke(string promise, string more = "") => new(promise, $"it threw {Show.Error(error)}{more}") { At = Place(error) };
+        if (Show.Behind(error).FirstOrDefault(e => e is FileNotFoundException { FileName: { } f } && f.Contains("Version=", StringComparison.Ordinal) || e is FileLoadException) is { } missing)
+            throw new CantTry($"it needs another assembly that isn't here: {missing.Message.ReplaceLineEndings(" ").Trim()}");
         if (error is BrokenPromise bad) return new Broken(bad.Promise, bad.Message) { At = (bad.File, bad.Line) };
         if (error is Asserts.False said) return new Broken(said.Message, "a Debug.Assert is false") { At = Place(error) };
         var listed = hear.Exceptions ?? _target.About?.Exceptions?.Select(e => (e.Kind, e.When is null || Ask(e.When, row.Select(m => m.Make()).ToArray()))).ToList();

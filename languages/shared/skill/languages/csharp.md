@@ -67,9 +67,9 @@ internal static class DatePromises
 
 `About` takes up to five arguments, and also has `.Requires`, `.Throws<T>(rule)`, `.Total()`, `.Changes("name")`, `.Touches(...)` and `.Calls(...)`. Without `.Throws` or `.Total`, an exception that the code chose to throw is fine. A law lets none out, so catch what's allowed.
 
-Values come from the types, and from the numbers and words in the code. `[Given("a", "b")]` on a parameter, of a law or of the lambda in `About`, tries exactly those, and `[GivenFrom(nameof(X))]` tries what a static member holds. Use them for text in a format, since random text rarely fits one. A type with `ReadOnlySpan<char>` needs a law that takes a string.
+Values come from the types, and from the numbers and words in the code. `[Given("a", "b")]` on a parameter, of a law or of the lambda in `About`, tries exactly those, and `[GivenFrom(nameof(X))]` tries what a static member holds, for values that C# won't take in an attribute. Use them for text in a format, since random text rarely fits one. A type with `ReadOnlySpan<char>` needs a law that takes a string.
 
-A case never runs code that can reach files, the network or another program. That's reported as not checked, so promise something about its plain parts, or pass a stand-in.
+A case never runs code that can reach files, the network or another program. That's reported as not checked, so promise something about its plain parts, or pass a stand-in. An `HttpClient` made with a handler of your own counts as a stand-in.
 
 The build judges what it can by itself, and shows the case that breaks a rule as error `UPH001`. What it leaves to the tests is marked `UPH100`. In the test project:
 

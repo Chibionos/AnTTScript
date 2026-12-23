@@ -4,24 +4,24 @@ Every language version uses the same words, the same four results and the same r
 
 ## The words
 
-| Promise | Says | Rattle | TypeScript | Python |
-| --- | --- | --- | --- | --- |
-| requires | What every caller makes true | `requires { … }` | `requires(…)` | `@requires(…)` |
-| ensures | What it delivers, one name for each rule | `ensures name { … }` | `ensures({ name: … })` | `@ensures(name=…)` |
-| before and after | What a changed argument was, and is | `x.old`, `x.new` | `ghost`, `reveal` | the argument, `after.x` |
-| changes | Which arguments it changes on purpose | `&mut` | checked against `lend` | `@changes("x")` |
-| raises | Which errors come out, and when | `panics_only_if` | `throwsOnlyIf` | `@raises(E, when=…)` |
-| total | It finishes and fails for nobody | `#[total]` | `total()` | `@total` |
-| shrinks | A number that ends the loop | loop measure | `decreases` | `decreases(n)` |
-| halfway | True whenever the code gets here | `prove!` | `claim` | `assert` |
-| keeps | What every value of a type keeps | `ghost` field | `keeps<T>` | `@keeps(…)` |
-| lawful | Equality, hash and order make sense | trait laws | `equality`, `order` | `@lawful()` |
-| law | True for all arguments, over several functions | lemma | `law` | `@law` |
-| touches | The outside things it uses | IO clauses, `#[unconfined]` | `effects` | `@touches(…)` |
-| calls | The calls it makes through its arguments | `always io` | `calls` | `@calls(…)` |
-| cancelled | What it does once nobody waits | `canceled` | `canceled` | `@cancelled(…)` |
-| assume | Taken as true, and always listed | axiom | `assume` | `@assume("why", …)` |
-| to do | Not written yet, and never a pass | hole, `?` | `todo` | `todo` |
+| Promise | Says | Rattle | TypeScript | Python | C# |
+| --- | --- | --- | --- | --- | --- |
+| requires | What every caller makes true | `requires { … }` | `requires(…)` | `@requires(…)` | `Requires(…)` |
+| ensures | What it delivers, one name for each rule | `ensures name { … }` | `ensures({ name: … })` | `@ensures(name=…)` | `Ensures(…, "name")` |
+| before and after | What a changed argument was, and is | `x.old`, `x.new` | `ghost`, `reveal` | the argument, `after.x` | `Before(x)`, the argument |
+| changes | Which arguments it changes on purpose | `&mut` | checked against `lend` | `@changes("x")` | `Changes(x)` |
+| raises | Which errors come out, and when | `panics_only_if` | `throwsOnlyIf` | `@raises(E, when=…)` | `Throws<E>(when: …)` |
+| total | It finishes and fails for nobody | `#[total]` | `total()` | `@total` | `Total()` |
+| shrinks | A number that ends the loop | loop measure | `decreases` | `decreases(n)` | `left.To(n)` |
+| halfway | True whenever the code gets here | `prove!` | `claim` | `assert` | `Debug.Assert` |
+| keeps | What every value of a type keeps | `ghost` field | `keeps<T>` | `@keeps(…)` | `[Keeps]` |
+| lawful | Equality, hash and order make sense | trait laws | `equality`, `order` | `@lawful()` | `[Lawful]` |
+| law | True for all arguments, over several functions | lemma | `law` | `@law` | `[Law]` |
+| touches | The outside things it uses | IO clauses, `#[unconfined]` | `effects` | `@touches(…)` | `Touches(…)` |
+| calls | The calls it makes through its arguments | `always io` | `calls` | `@calls(…)` | `Calls(…)` |
+| cancelled | What it does once nobody waits | `canceled` | `canceled` | `@cancelled(…)` | `Cancelled(…)` |
+| assume | Taken as true, and always listed | axiom | `assume` | `@assume("why", …)` | `Assume("why", …)` |
+| to do | Not written yet, and never a pass | hole, `?` | `todo` | `todo` | `Todo("…")` |
 
 A language may leave a word out when it has nothing to say there, as Rust would with `changes`. It may not reuse a word for something else.
 
@@ -52,6 +52,6 @@ This is the part most tools get wrong. JVerify, for one, [skips instance methods
 
 It would be the obvious thing to build, and we don't think it's worth it.
 
-- **The search isn't where the value is.** Given the same promises, Hypothesis found [exactly the breaks our own search found](../python/bugs/README.md#what-other-tools-did), 104 of 104. Every language here has a tested tool like it.
+- **The search isn't where the value is.** Given the same promises, Hypothesis found [exactly the breaks our own search found](../python/bugs/README.md#what-other-tools-did) in Python, 104 of 104, and FsCheck [428 of 430](../csharp/bugs/README.md#what-other-tools-did) in C#. Every language here has a tested tool like it.
 - **A shared prover needs a translation from each language**, and a mistake there proves the wrong thing. Verus, Gobra, OpenJML and CrossHair have spent years on theirs.
 - **It has to feel native.** A decorator in Python, an attribute in Rust, an analyzer in C#. Shared code would pull all of them towards the plainest one.
