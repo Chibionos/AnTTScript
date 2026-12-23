@@ -12,7 +12,7 @@
       "devDependencies": ["esbuild@^0.28.2", "jsdom@^31.3.0", "ts-ast@npm:typescript@^6.0.3"],
       "files": [
         { "path": "packs/shadcn/antt.mjs", "type": "registry:file", "target": "~/antt/shadcn/antt.mjs" },
-        { "path": "packs/shadcn/contract.mjs", "type": "registry:file", "target": "~/antt/shadcn/contract.mjs" },
+        { "path": "packs/shadcn/stand-ins.mjs", "type": "registry:file", "target": "~/antt/shadcn/stand-ins.mjs" },
         { "path": "packs/shadcn/promises.jsx", "type": "registry:file", "target": "~/antt/shadcn/promises.jsx" },
         { "path": "packs/shadcn/copies.json", "type": "registry:file", "target": "~/antt/shadcn/copies.json" },
         { "path": "packs/shadcn/known.json", "type": "registry:file", "target": "~/antt/shadcn/known.json" }

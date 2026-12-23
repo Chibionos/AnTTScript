@@ -9,7 +9,7 @@
 //     --json          for other tools
 //     --verbose       also list what was kept
 import { fork } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -41,20 +41,19 @@ const data5 = f => { try { return JSON.parse(readFileSync(f, "utf8")); } catch {
 // ── One component, in a process of its own ──
 const make = `
 import * as React from "react"
-const seen = globalThis.__antt ??= { met: {}, start: "" }
-/** A browser says how text got into a box. Base UI opens its list only when it was typed. */
-const typed = () => { const P = window.InputEvent.prototype, d = Object.getOwnPropertyDescriptor(P, "inputType"); if (!d?.get || d.get.antt) return; const get = function () { return d.get.call(this) || "insertText" }; get.antt = true; Object.defineProperty(P, "inputType", { ...d, get }) }
-const met = k => { const at = seen.start + " " + k; seen.met[at] = (seen.met[at] ?? 0) + 1 }
+const seen = globalThis.__antt ??= { met: {} }
+const met = (start, k) => { const at = start + " " + k; seen.met[at] = (seen.met[at] ?? 0) + 1 }
+/** jsdom draws nothing, so nothing is ever at a point. The one-time code box asks. */
+const drawn = Inner => function Drawn(p) { if (typeof document !== "undefined") document.elementFromPoint ??= () => null; return React.createElement(Inner, p) }
 export function make(def, ui, more) {
-  const Inner = def.draw(ui, more), keeps = {}, calls = {}
-  const view = ({ __start, ...p }) => { seen.start = __start; return React.createElement(Inner, p) }
-  for (const [k, p] of Object.entries(def.promises)) keeps[k] = (page, acts) => { if (!p.when(page, acts, seen.start)) return true; met(k); return p.holds(page, acts, seen.start) }
-  if (def.popup) keeps.__popup = page => { if (page.has(def.popup)) met("__popup"); return true }
-  for (const [k, p] of Object.entries(def.calls ?? {})) calls[k] = log => { if (!p.when(log)) return true; met(k); return p.holds(log) }
-  return { view, life: { starts: Object.fromEntries(Object.entries(def.starts).map(([k, v]) => [k, { ...v, __start: k }])), acts: Object.fromEntries(Object.entries(def.acts).map(([k, a]) => [k, typeof a === "function" ? p => { typed(); a(p) } : a])), keeps, calls, except: def.except } }
+  const keeps = {}, calls = {}
+  for (const [k, p] of Object.entries(def.promises)) keeps[k] = (page, acts, start) => { if (!p.when(page, acts, start)) return true; met(start, k); return p.holds(page, acts, start) }
+  if (def.popup) keeps.__popup = (page, _acts, start) => { if (page.has(def.popup)) met(start, "__popup"); return true }
+  for (const [k, p] of Object.entries(def.calls ?? {})) calls[k] = (log, start) => { if (!p.when(log, start)) return true; met(start, k); return p.holds(log, start) }
+  return { view: drawn(def.draw(ui, more)), life: { starts: def.starts, acts: def.acts, keeps, calls, except: def.except } }
 }
 `;
-async function one({ root, name, file, on, wrapped, needsMore, from, work, source, noHiding }) {
+async function one({ root, name, file, on, wrapped, needsMore, work, source, noHiding }) {
   const dir = join(work, name.replace(/\W+/g, "-")); mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "make.mjs"), make);
   const contract = join(dir, `${basename(file, ".tsx")}.contract.jsx`), q = JSON.stringify;
@@ -66,46 +65,11 @@ import { make } from "./make.mjs"
 const made = make(pack[${q(name)}], { ...ui, __on: ${q(on)}, __wrapped: ${wrapped} }, { ${needsMore.map((m, i) => `${q(m)}: m${i}`).join(", ")} })
 export default contract(made.view, { life: made.life })
 `);
-  // One date for the server's page and the browser's, so that a calendar draws the same day in both.
-  const Real = Date, fixed = Real.UTC(2026, 0, 1);
-  globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [fixed])); } static now() { return fixed; } };
-  await withAPage(root, dir, from);
-  drawBetween(root);
-  // Without this, React's Activity also hides and shows the page in the runs that try the promises.
+  // The rules that need nothing written run while a component is hidden and shown again too, even when that rule is left out.
   if (noHiding) createRequire(join(root, "x.js"))("react").Activity = undefined;
   const results = await checkLife(contract), met = globalThis.__antt?.met ?? {};
   return { results: results.map(({ file: _f, line: _l, ...r }) => r), met };
 }
-/** Radix and Base UI look for a page once, when they load, and never draw a popup without one. So they load with one. */
-async function withAPage(root, dir, from) {
-  const need = createRequire(join(root, "x.js")), { JSDOM } = tryEach(() => need("jsdom"), () => createRequire(import.meta.url)("jsdom"));
-  const w = new JSDOM("<!doctype html><body></body>", { url: "http://localhost/", pretendToBeVisual: true }).window, was = {};
-  for (const k of ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event", "KeyboardEvent", "MouseEvent", "HTMLInputElement", "SVGElement", "ShadowRoot", "MutationObserver", "getComputedStyle", "DocumentFragment"]) { was[k] = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { value: k === "window" ? w : w[k], configurable: true, writable: true }); }
-  w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
-  w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
-  const load = join(dir, "load.mjs");
-  writeFileSync(load, from.map(m => `await import(${JSON.stringify(m)}).catch(() => {})`).join("\n"));
-  restOfThePage(w);
-  try { await import(pathToFileURL(load).href); } finally { for (const [k, d] of Object.entries(was)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
-}
-/** Everything else a page has by name. Newer Radix takes its functions from EventTarget, and Node's own doesn't fit a page. */
-function restOfThePage(w) {
-  for (const k of Object.getOwnPropertyNames(w)) if (/^[A-Z]/.test(k) && (!(k in globalThis) || /^(EventTarget|AbortController|AbortSignal)$/.test(k))) {
-    const own = Object.getOwnPropertyDescriptor(globalThis, k), old = globalThis[k];
-    try { Object.defineProperty(globalThis, k, { get: () => globalThis.window?.[k] ?? old, set(value) { Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }); }, configurable: true, enumerable: own?.enumerable ?? false }); } catch { /* Node keeps this one. */ }
-  }
-}
-/** Lets time pass after an act, not within it, so that React draws before the next timer runs. */
-function drawBetween(root) {
-  const React = createRequire(join(root, "x.js"))("react"), act = React.act, said = (globalThis.__antt ??= { met: {}, start: "" });
-  if (!act) return;
-  React.act = async f => {
-    const r = await act(f);
-    for (const [p, ms] of said.later?.splice(0) ?? []) for (const [i, at] of [0, 16, 34, 50, 100, 300].entries()) { const step = i === 5 ? Math.max(0, ms - 200) : Math.min(at, ms); if (step || !i) await act(async () => { p.wait(step); }); }
-    return r;
-  };
-}
-const tryEach = (...fs) => { let e; for (const f of fs) try { return f(); } catch (x) { e = x; } throw e; };
 
 // ── What it means ──
 function judge(name, def, info, { results, met }, known) {
@@ -144,7 +108,7 @@ async function main(argv) {
   writeFileSync(code, bundled.outputFiles[0].text);
   const { pack } = await import(pathToFileURL(code).href), more = opt.also ? resolve(opt.also) : null;
   if (more) { const b = await esbuild.build({ entryPoints: [more], bundle: true, write: false, format: "esm", platform: "node", packages: "external", jsx: "automatic", logLevel: "silent" }); writeFileSync(join(work, "more.mjs"), b.outputFiles[0].text); for (const [k, d] of Object.entries((await import(pathToFileURL(join(work, "more.mjs")).href)).pack)) pack[k] = { ...d, source: more }; }
-  const jobs = [], skipped = [], kits = popupKits(ui);
+  const jobs = [], skipped = [];
   for (const [name, def] of Object.entries(pack)) {
     const component = def.file ?? name, file = join(ui, `${component}.tsx`);
     if (names.length && !names.includes(component)) continue;
@@ -154,7 +118,7 @@ async function main(argv) {
     const info = { on: /@base-ui/.test(text) || (s.base === "none" && usesBase(ui)) ? "base" : "radix", edited, file: relative(process.cwd(), file) };
     if (missing.length) { skipped.push({ name, info, result: [{ status: "not checked", why: `your copy has no ${missing.join(", ")}` }] }); continue; }
     const own = text.split(/\n(?=(?:export )?(?:function|const) )/).find(x => /^(export )?(function|const) CommandDialog\b/.test(x)) ?? "";
-    jobs.push({ name, def, info, job: { root, name, file, on: info.on, wrapped: /<Command\b/.test(own), needsMore: def.with ?? [], from: kits, work, source: def.source ?? join(here, "promises.jsx"), noHiding: !!def.except?.hidden } });
+    jobs.push({ name, def, info, job: { root, name, file, on: info.on, wrapped: /<Command\b/.test(own), needsMore: def.with ?? [], work, source: def.source ?? join(here, "promises.jsx"), noHiding: !!def.except?.hidden } });
   }
   const done = [...skipped], t0 = Date.now();
   let next = 0;
@@ -168,8 +132,6 @@ async function main(argv) {
   done.sort((a, b) => a.name.localeCompare(b.name));
   finish(done, { root, opt, seconds: (Date.now() - t0) / 1000, copies });
 }
-/** The packages under any of the components that draw popups. A command dialog, for one, gets Radix through the dialog. */
-const popupKits = ui => [...new Set(readdirSync(ui).filter(f => /\.[jt]sx?$/.test(f)).flatMap(f => [...readFileSync(join(ui, f), "utf8").matchAll(/from\s+["']([^"'.~][^"']*)["']/g)].map(m => m[1])).filter(m => /^(@radix-ui\/|radix-ui|@base-ui|cmdk|vaul|react-day-picker|input-otp|react-aria|@react-aria|@headlessui\/|@floating-ui\/|embla)/.test(m)))];
 const usesBase = ui => { try { return /@base-ui/.test(readFileSync(join(ui, "button.tsx"), "utf8") + readFileSync(join(ui, "dialog.tsx"), "utf8")); } catch { return false; } };
 const run = job => new Promise(ok => {
   const c = fork(self, [], { env: { ...process.env, ANTT_ONE: "1", NODE_ENV: "development", TZ: "UTC" }, stdio: ["ignore", "ignore", "pipe", "ipc"] });

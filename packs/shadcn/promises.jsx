@@ -13,8 +13,6 @@ import * as React from "react"
 const none = () => {}, last = acts => acts[acts.length - 1], before = acts => acts[acts.length - 2]
 const must = (says, when, holds) => ({ kind: "must", says, when, holds }), choice = (says, when, holds) => ({ kind: "choice", says, when, holds })
 const always = () => true, after = (...names) => (_page, acts) => names.includes(last(acts)), only = (...names) => (_page, acts) => acts.length === names.length && names.every((n, i) => acts[i] === n)
-/** Time passes after the page has been drawn again, a little at a time, as it does in a browser. */
-const later = (p, ms) => { (globalThis.__antt.later ??= []).push([p, ms]) }
 const slow = 500
 /** A popup covers what opened it, so that can only be pressed while it's closed. */
 const opener = "[data-antt=opener]:not([aria-expanded=true])"
@@ -38,7 +36,7 @@ const dialogLike = (P, { cancel, focus = true }) => {
       return <Root onOpenChange={o => onOpenChange(o)}><Trigger data-antt="opener">Open</Trigger><Content>{Title && <Title>Delete the file?</Title>}{Description && <Description>It can't be undone.</Description>}<input aria-label="Name" />{Cancel && <Cancel data-antt="cancel">Not now</Cancel>}</Content></Root>
     },
     starts: { docs: { onOpenChange: none } },
-    acts: { open: p => { p.focus(opener); p.press(opener); later(p, slow) }, escape: p => { p.key("Escape"); later(p, slow) }, type: p => p.type("Name", "Ann"), ...(cancel ? { cancel: p => { p.press("[data-antt=cancel]"); later(p, slow) } } : {}), tab: p => p.key("Tab") },
+    acts: { open: p => { p.focus(opener); p.press(opener); p.wait(slow) }, escape: p => { p.key("Escape"); p.wait(slow) }, type: p => p.type("Name", "Ann"), ...(cancel ? { cancel: p => { p.press("[data-antt=cancel]"); p.wait(slow) } } : {}), tab: p => p.key("Tab") },
     promises: {
       ...popup(role, T, { closers: ["escape", "cancel"] }),
       hasAName: must("A screen reader says what it is", page => page.has(role), named(role)),
@@ -57,7 +55,7 @@ const menuLike = (P, attr = {}) => {
       return <Root><Trigger data-antt="opener">Open</Trigger><Content><Item {...on("Profile")}>Profile</Item><Item {...on("Billing")}>Billing</Item><Item disabled {...on("API")}>API</Item></Content></Root>
     },
     starts: { docs: { onPick: none } },
-    acts: { openByKey: p => { p.focus(opener); p.key("ArrowDown"); later(p, slow) }, down: p => { p.key("ArrowDown"); later(p, 50) }, end: p => { p.key("End"); later(p, 50) }, enter: p => { p.key("Enter"); later(p, slow) }, escape: p => { p.key("Escape"); later(p, slow) } },
+    acts: { openByKey: p => { p.focus(opener); p.key("ArrowDown"); p.wait(slow) }, down: p => { p.key("ArrowDown"); p.wait(50) }, end: p => { p.key("End"); p.wait(50) }, enter: p => { p.key("Enter"); p.wait(slow) }, escape: p => { p.key("Escape"); p.wait(slow) } },
     promises: {
       ...popup(role, T, { by: "openByKey" }),
       enterCloses: must("Enter on an item closes the menu", only("openByKey", "enter"), page => !page.has(role)),
@@ -80,7 +78,7 @@ const toggleLike = (P, { on = "aria-checked", prop = "defaultChecked", call = "o
 })
 /** Something with a header that shows and hides the rest. */
 const openLike = (draw, promises = {}) => ({
-  draw, starts: { docs: {} }, acts: { press: p => { p.press("[data-antt=opener]"); later(p, slow) }, key: p => { p.focus("[data-antt=opener]"); p.key("Enter"); later(p, slow) } },
+  draw, starts: { docs: {} }, acts: { press: p => { p.press("[data-antt=opener]"); p.wait(slow) }, key: p => { p.focus("[data-antt=opener]"); p.key("Enter"); p.wait(slow) } },
   promises: {
     opensAndCloses: must("Pressing the header shows the text, and pressing it again hides it", (_p, a) => a.length > 0, (page, a) => page.has("[data-antt=inside]") === (a.length % 2 === 1)),
     saysSo: must("A screen reader hears whether it's open", always, (page, a) => page.attr("[data-antt=opener]", "aria-expanded") === String(a.length % 2 === 1)),
@@ -97,14 +95,14 @@ export const pack = {
   "popover": {
     needs: ["Popover", "PopoverTrigger", "PopoverContent"], popup: "[role=dialog]",
     draw: ui => function View() { return <ui.Popover><ui.PopoverTrigger data-antt="opener">Open</ui.PopoverTrigger><ui.PopoverContent><input aria-label="Width" /></ui.PopoverContent></ui.Popover> },
-    starts: { docs: {} }, acts: { open: p => { p.focus(opener); p.press(opener); later(p, slow) }, escape: p => { p.key("Escape"); later(p, slow) }, type: p => p.type("Width", "10") },
+    starts: { docs: {} }, acts: { open: p => { p.focus(opener); p.press(opener); p.wait(slow) }, escape: p => { p.key("Escape"); p.wait(slow) }, type: p => p.type("Width", "10") },
     promises: { ...popup("[role=dialog]", "[data-antt=opener]"), focusGoesIn: must("Opening it moves the focus inside", (_p, a) => a.length === 1 && a[0] === "open", page => page.focused("[role=dialog]")) },
     except: portal,
   },
   "tooltip": {
     needs: ["Tooltip", "TooltipTrigger", "TooltipContent", "TooltipProvider"], popup: "[data-antt=tip]",
     draw: ui => function View() { return <ui.TooltipProvider><ui.Tooltip><ui.TooltipTrigger data-antt="opener">Save</ui.TooltipTrigger><ui.TooltipContent><p data-antt="tip">Saves your work</p></ui.TooltipContent></ui.Tooltip></ui.TooltipProvider> },
-    starts: { docs: {} }, acts: { tab: p => { p.key("Tab"); later(p, 1000) }, escape: p => { p.key("Escape"); later(p, slow) } },
+    starts: { docs: {} }, acts: { tab: p => { p.key("Tab"); p.wait(1000) }, escape: p => { p.key("Escape"); p.wait(slow) } },
     promises: { keyboardShowsIt: must("Someone using a keyboard sees it too", only("tab"), page => page.has("[data-antt=tip]")), escapeHidesIt: must("Escape hides it, without moving the focus", only("tab", "escape"), page => !page.has("[data-antt=tip]") && page.focused("[data-antt=opener]")) },
     except: { ...portal, ids: "a tooltip's text is drawn twice, once for screen readers" },
   },
@@ -116,7 +114,7 @@ export const pack = {
       return <div data-off={!!off}><ui.Select items={list.map(([value, label]) => ({ value, label }))} disabled={off} defaultValue={value} onValueChange={v => onValueChange(v)}><ui.SelectTrigger data-antt="opener" aria-label="Fruit"><ui.SelectValue placeholder="Pick a fruit" /></ui.SelectTrigger><ui.SelectContent>{list.map(([v, l]) => <ui.SelectItem key={v} value={v} disabled={v === "plum"}>{l}</ui.SelectItem>)}</ui.SelectContent></ui.Select></div>
     },
     starts: { docs: { onValueChange: none }, chosen: { value: "pear", onValueChange: none }, disabled: { off: true, onValueChange: none } },
-    acts: { openByKey: p => { p.focus(opener); p.key("ArrowDown"); later(p, slow) }, down: p => { p.key("ArrowDown"); later(p, 50) }, enter: p => { p.key("Enter"); later(p, slow) }, escape: p => { p.key("Escape"); later(p, slow) } },
+    acts: { openByKey: p => { p.focus(opener); p.key("ArrowDown"); p.wait(slow) }, down: p => { p.key("ArrowDown"); p.wait(50) }, enter: p => { p.key("Enter"); p.wait(slow) }, escape: p => { p.key("Escape"); p.wait(slow) } },
     promises: {
       opens: must("The keyboard opens it", (page, a) => a.length === 1 && a[0] === "openByKey" && page.attr("[data-off]", "data-off") !== "true", page => page.has("[role=listbox]")),
       escapeCloses: must("Escape closes it", (_p, a) => last(a) === "escape" && a.includes("openByKey"), closed),
@@ -142,7 +140,7 @@ export const pack = {
   "command (dialog)": {
     file: "command", needs: ["CommandDialog", "CommandInput", "CommandList", "CommandItem"], popup: "[role=dialog]",
     draw: ui => function View() { const [open, setOpen] = React.useState(false), C = ui; return <><button data-antt="opener" aria-expanded={open} onClick={() => setOpen(true)}>Search</button><C.CommandDialog open={open} onOpenChange={setOpen}>{C.Command && !C.__wrapped ? <C.Command><C.CommandInput placeholder="Search" /><C.CommandList><C.CommandItem>Calendar</C.CommandItem></C.CommandList></C.Command> : <><C.CommandInput placeholder="Search" /><C.CommandList><C.CommandItem>Calendar</C.CommandItem></C.CommandList></>}</C.CommandDialog></> },
-    starts: { docs: {} }, acts: { open: p => { p.focus(opener); p.press(opener); later(p, slow) }, escape: p => { p.key("Escape"); later(p, slow) } },
+    starts: { docs: {} }, acts: { open: p => { p.focus(opener); p.press(opener); p.wait(slow) }, escape: p => { p.key("Escape"); p.wait(slow) } },
     promises: {
       opens: must("Pressing the button opens it", only("open"), page => page.has("[role=dialog]")),
       escapeCloses: must("Escape closes it", (_p, a) => last(a) === "escape" && a.includes("open"), page => !page.has("[role=dialog]")),
@@ -155,7 +153,7 @@ export const pack = {
     needs: ["Tabs", "TabsList", "TabsTrigger", "TabsContent"],
     draw: ui => function View({ onValueChange }) { return <ui.Tabs defaultValue="a" onValueChange={v => onValueChange(v)}><ui.TabsList><ui.TabsTrigger value="a">Account</ui.TabsTrigger><ui.TabsTrigger value="b">Password</ui.TabsTrigger><ui.TabsTrigger value="c" disabled>Billing</ui.TabsTrigger></ui.TabsList><ui.TabsContent value="a">One</ui.TabsContent><ui.TabsContent value="b">Two</ui.TabsContent></ui.Tabs> },
     starts: { docs: { onValueChange: none } },
-    acts: { first: p => { p.press("Account"); later(p, 50) }, second: p => { p.press("Password"); later(p, 50) }, right: p => { p.focus("Account"); p.key("ArrowRight"); later(p, 50) }, third: p => { p.press("[role=tab]:last-child"); later(p, 50) } },
+    acts: { first: p => { p.press("Account"); p.wait(50) }, second: p => { p.press("Password"); p.wait(50) }, right: p => { p.focus("Account"); p.key("ArrowRight"); p.wait(50) }, third: p => { p.press("[role=tab]:last-child"); p.wait(50) } },
     promises: {
       oneTab: must("One tab is chosen, and a screen reader hears which", always, page => page.count("[role=tab][aria-selected=true]") === 1),
       itsPanel: must("The panel below belongs to the chosen tab", always, page => page.text("[role=tabpanel]:not([hidden])") === (page.attr("Account", "aria-selected") === "true" ? "One" : "Two")),
@@ -178,14 +176,14 @@ export const pack = {
     needs: ["RadioGroup", "RadioGroupItem"],
     draw: ui => function View({ onValueChange, off }) { return <ui.RadioGroup aria-label="Size" defaultValue="s" disabled={off} onValueChange={v => onValueChange(v)}><ui.RadioGroupItem value="s" aria-label="Small" /><ui.RadioGroupItem value="m" aria-label="Medium" /><ui.RadioGroupItem value="l" aria-label="Large" disabled /></ui.RadioGroup> },
     starts: { docs: { onValueChange: none }, disabled: { off: true, onValueChange: none } },
-    acts: { medium: p => { p.press("Medium"); later(p, 50) }, large: p => { p.press("Large"); later(p, 50) }, down: p => { p.focus("Small"); p.key("ArrowDown"); later(p, 50) } },
+    acts: { medium: p => { p.press("Medium"); p.wait(50) }, large: p => { p.press("Large"); p.wait(50) }, down: p => { p.focus("Small"); p.key("ArrowDown"); p.wait(50) } },
     promises: { oneChosen: must("One choice is made, and a screen reader hears which", always, page => page.count("[role=radio][aria-checked=true]") === 1), pressingChooses: must("Pressing a choice makes it", (_p, a, start) => start === "docs" && a.length === 1 && a[0] === "medium", page => page.checked("Medium") === true) },
     calls: { neverADisabledOne: must("A disabled choice is never made", log => log.length > 0, log => log.every(c => c.args[0] === "s" || c.args[0] === "m")) },
   },
   "toggle-group": {
     needs: ["ToggleGroup", "ToggleGroupItem"],
     draw: ui => function View() { return <ui.ToggleGroup aria-label="Style" {...(ui.__on === "base" ? { multiple: true } : { type: "multiple" })}><ui.ToggleGroupItem value="b" aria-label="Bold">B</ui.ToggleGroupItem><ui.ToggleGroupItem value="i" aria-label="Italic">I</ui.ToggleGroupItem></ui.ToggleGroup> },
-    starts: { docs: {} }, acts: { bold: p => p.press("Bold"), italic: p => p.press("Italic"), right: p => { p.focus("Bold"); p.key("ArrowRight"); later(p, 50) } },
+    starts: { docs: {} }, acts: { bold: p => p.press("Bold"), italic: p => p.press("Italic"), right: p => { p.focus("Bold"); p.key("ArrowRight"); p.wait(50) } },
     promises: { flips: must("Each button turns on and off by itself", always, (page, a) => ["Bold", "Italic"].every(n => (page.attr(n, "aria-pressed") === "true") === (a.filter(x => x === n.toLowerCase()).length % 2 === 1))), arrowsMove: must("The arrow keys go from button to button", only("right"), page => page.focused("Italic")) },
   },
   "slider": {
@@ -268,7 +266,7 @@ export const pack = {
     needs: ["Combobox", "ComboboxInput", "ComboboxContent", "ComboboxEmpty", "ComboboxList", "ComboboxItem"], popup: "[role=listbox]",
     draw: ui => function View({ onValueChange }) { const U = ui, items = ["Next.js", "SvelteKit", "Nuxt.js"]; return <U.Combobox items={items} onValueChange={v => onValueChange(v)}><U.ComboboxInput placeholder="Pick" /><U.ComboboxContent><U.ComboboxEmpty><span data-antt="empty">No items</span></U.ComboboxEmpty><U.ComboboxList>{i => <U.ComboboxItem key={i} value={i}>{i}</U.ComboboxItem>}</U.ComboboxList></U.ComboboxContent></U.Combobox> },
     starts: { docs: { onValueChange: none } },
-    acts: { nu: p => { p.type("[placeholder=Pick]", "nu"); later(p, slow) }, nothing: p => { p.type("[placeholder=Pick]", "zzz"); later(p, slow) }, down: p => { p.focus("[placeholder=Pick]"); p.key("ArrowDown"); later(p, slow) }, enter: p => { p.focus("[placeholder=Pick]"); p.key("Enter"); later(p, slow) }, escape: p => { p.focus("[placeholder=Pick]"); p.key("Escape"); later(p, slow) } },
+    acts: { nu: p => { p.type("[placeholder=Pick]", "nu"); p.wait(slow) }, nothing: p => { p.type("[placeholder=Pick]", "zzz"); p.wait(slow) }, down: p => { p.focus("[placeholder=Pick]"); p.key("ArrowDown"); p.wait(slow) }, enter: p => { p.focus("[placeholder=Pick]"); p.key("Enter"); p.wait(slow) }, escape: p => { p.focus("[placeholder=Pick]"); p.key("Escape"); p.wait(slow) } },
     promises: {
       typingOpens: must("Typing opens the list with what fits", only("nu"), page => page.texts("[role=option]").join() === "Nuxt.js"),
       saysNothingFits: must("It says so when nothing fits", only("nothing"), page => page.has("[data-antt=empty]")),
