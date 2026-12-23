@@ -7,6 +7,7 @@ import ts from "ts-ast";
 import { defaultMeasures, measure } from "./measure.ts";
 import type { Drawn, Measured, Measures } from "./measure.ts";
 import { browserFile, cssPath, fontFile, here, packagesNearby } from "./paths.ts";
+import { actions, publicSettings, webParts } from "./load.ts";
 import { comparePictures } from "./pictures.ts";
 import { lineOf, parse } from "./source.ts";
 
@@ -49,8 +50,8 @@ globalThis.__ANTT_CONTRACTS__ = { ${contracts.map((c, i) => `${JSON.stringify(re
 await import(${JSON.stringify(browserFile("frame"))});`;
   const built = await esbuild.build({
     stdin: { contents: entry, resolveDir: here, loader: "ts" }, bundle: true, format: "esm", write: false, jsx: "automatic", logLevel: "silent",
-    define: { "process.env.NODE_ENV": '"production"' }, conditions: ["browser"],
-    nodePaths: packagesNearby(), loader: { ".css": "empty" },
+    define: { ...(contracts[0] ? publicSettings(resolve(contracts[0])) : {}), "process.env.NODE_ENV": '"production"' }, conditions: ["browser"],
+    nodePaths: packagesNearby(), loader: { ".css": "empty" }, plugins: [webParts(resolve(root)), actions(resolve(root))],
   });
   return built.outputFiles[0]!.text;
 }

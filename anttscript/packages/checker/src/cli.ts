@@ -187,28 +187,29 @@ async function run(argv: string[], say: (s: string) => void): Promise<number> {
   }
   if (command !== "check") { say(help); return command ? 2 : 0; }
 
-  const dir = resolve(target), out = resolve(String(flags.get("--out") ?? ".antt/report"));
-  const all = sources(dir), withPromises = all.filter(f => imported(parse(f, readFileSync(f, "utf8"))).size > 0);
+  // One file can be named, and a contract is a file too. Whatever needs a folder uses the one it's in.
+  const named = resolve(target), one = statSync(named).isFile(), dir = one ? dirname(named) : named, isContract = (f: string) => /\.contract\.tsx?$/.test(f), out = resolve(String(flags.get("--out") ?? ".antt/report"));
+  const all = one && isContract(named) ? [] : sources(named), withPromises = all.filter(f => imported(parse(f, readFileSync(f, "utf8"))).size > 0);
   const prog = program(all), behavior: Outcome[] = [], problems: Problem[] = [], assumed: Assumption[] = [];
   for (const f of withPromises) { const r = await checkBehavior(f, prog); behavior.push(...r.outcomes); problems.push(...r.problems); assumed.push(...r.assumed); }
   for (const f of all) problems.push(...rawStyles(parse(f, readFileSync(f, "utf8"))));
   if (!flags.has("--no-rules")) {
-    const { config, root } = readConfig(dir), r = checkRules(projectFiles(dir, config, root), { off: Object.keys(config.off), ...(config.server === undefined ? {} : { server: config.server }) }), { fresh, known } = sinceBaseline(root, r);
+    const { config, root } = readConfig(named), r = checkRules(projectFiles(named, config, root), { off: Object.keys(config.off), ...(config.server === undefined ? {} : { server: config.server }) }), { fresh, known } = sinceBaseline(root, r);
     problems.push(...fresh.map(f => ({ file: f.file, line: f.line, message: `${f.message} [${f.rule}]` })));
     assumed.push(...r.setAside.map(f => ({ file: f.file, line: f.line, about: f.rule, reason: f.reason })), ...Object.entries(config.off).map(([rule, reason]) => ({ file: join(root, configName), line: 1, about: `${rule}, which is off`, reason })));
     if (known.length) say(`– ${plural(known.length, "finding")} in the baseline ${known.length === 1 ? "doesn't" : "don't"} count. Run antt rules --all to see them`);
   }
 
-  const written = statSync(dir).isDirectory() ? findContracts(dir) : [], contracts = written.filter(f => { const p = contractParts(f); return !p.has("life") || p.size > 1; }), wantsBrowser = !flags.has("--no-browser");
+  const written = one ? (isContract(named) ? [named] : []) : findContracts(dir), contracts = written.filter(f => { const p = contractParts(f); return !p.has("life") || p.size > 1; }), wantsBrowser = !flags.has("--no-browser");
   for (const f of written) behavior.push(...lifeOutcomes(await checkLife(f)));
   const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8" }).trim();
   let base: string | null = null, head: string | null = null;
-  if (flags.has("--base") && statSync(dir).isDirectory()) { base = git("rev-parse", "--verify", "--end-of-options", `${flags.get("--base")}^{commit}`); head = git("rev-parse", "HEAD"); }
+  if (flags.has("--base") && !one) { base = git("rev-parse", "--verify", "--end-of-options", `${flags.get("--base")}^{commit}`); head = git("rev-parse", "HEAD"); }
   // Deleting the last contract still takes away pictures that a person has to agree to lose.
   const gone = base ? git("ls-tree", "-r", "--name-only", base).split("\n").filter(f => /\.contract\.tsx?$/.test(f) && !written.includes(resolve(dir, f))).length : 0, drawn = contracts.length + gone;
   const browser = !drawn || (wantsBrowser && (await hasBrowser()));
   let files: AnttReport["contracts"] = [], drew: ContractResult[] = [];
-  const own = readConfig(statSync(dir).isFile() ? dirname(dir) : dir);
+  const own = readConfig(dir);
   if (drawn && browser) {
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });

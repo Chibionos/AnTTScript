@@ -74,11 +74,19 @@ The checker tries every order of up to three acts from each start. About eight a
 
 A component that is controlled, so its parent holds the value, needs a small parent in the contract file that keeps it. Otherwise nothing it reports ever comes back.
 
-A person can `press`, `type`, `paste`, `key`, `focus`, `hover` and `wait`. `key("Enter", { composing: true })` is a key that belongs to an input method, and `{ held: true }` one that repeats. A page can tell `has`, `count`, `text`, `texts`, `value`, `checked`, `disabled`, `attr` and `focused`. `calls` sees every function in the props, whatever its name.
+A person can `press`, `type`, `paste`, `key`, `focus`, `hover` and `wait`. `key("Enter", { composing: true })` is a key that belongs to an input method, and `{ held: true }` one that repeats. A page can tell `has`, `count`, `text`, `texts`, `value`, `checked`, `disabled`, `attr`, `focused` and `absent`. `calls` sees every function in the props, whatever its name.
 
  Find a part by its `data-part`, by a selector that starts with `#`, `.` or `[` (the page is `#root`, so `#root tbody tr` works), or by the name a screen reader gives it. Always include an empty start and one act that changes props, since many bugs live there.
 
 With only `starts` and `acts` it already watches for repeated ids, labels that point nowhere, focus lost to the page or left on something disabled, errors, failed promises that nobody handles, work done twice in Strict Mode, state lost when hidden and shown, a first page that differs from the server's, and listeners left behind. If one doesn't apply, say why in `except`.
+
+In a Next.js app this works on client components. `router.push`, `router.replace` and server actions show up in `calls` by those names, and a server action never answers.
+
+## Not checked
+
+A rule that never met its case comes back as **not checked**, with the part that never ran or was never on the page. `page => !page.has("menu") || page.focused("menu")` says nothing while no act opens the menu. Don't drop the guard to make it go away. Add the act that brings the case up, add a `p.wait(300)` when a popup needs time, or correct the name of the part. When something must never be on the page, say `page.absent("menu")`.
+
+An act that could never be done is listed too. Usually the name is wrong, or nothing opened what it is in.
 
 ## Reading a failure
 

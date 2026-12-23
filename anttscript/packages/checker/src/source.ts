@@ -1,6 +1,7 @@
 // Reads promises out of a TypeScript file, rewrites them for the checker, and
 // strips them for shipping.
 import ts from "ts-ast";
+import { marksFor } from "./cover.ts";
 
 export const promiseNames = ["requires", "ensures", "keeps", "law", "ghost", "policy", "contract", "total", "throwsOnlyIf", "decreases", "claim", "assume", "exact", "effects", "calls", "canceled", "order", "equality", "guard"] as const;
 const erased = new Set<string>(promiseNames.filter(n => !["requires", "ghost", "contract"].includes(n)));
@@ -147,7 +148,12 @@ export function instrument(file: string, text: string): string {
     ts.forEachChild(node, visit);
   };
   visit(sf);
+  for (const m of marksFor(sf)) put(m.at, m.text);
   return `import { __ensured as __antt_ensured, __step as __antt_step, __decreases as __antt_decreases } from "anttscript"; ` + apply(text, edits);
+}
+/** The same marks in a contract file, which has no promises of its own to rewrite. */
+export function withMarks(file: string, text: string): string {
+  return apply(text, marksFor(parse(file, text)).map(m => ({ from: m.at, to: m.at, text: m.text })));
 }
 /** Top-level names the checker needs to reach, exported or not. */
 export function topLevel(sf: ts.SourceFile): string[] {

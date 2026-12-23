@@ -11,6 +11,7 @@ This is the bar. It was written after most of the work, so read it as a list of 
 | 2 | The library, the checker, the screens and the prover pass under Bun 1.4 | Met, except a component over time | `npm run test:bun`. jsdom 31 doesn't start inside Bun, so `life` needs Node, and says so |
 | 3 | The packed packages install and work in a new project, with npm and with Bun, on React 18 and 19 | Met | `npm run test:packages` |
 | 4 | Pictures, styles, layout, touch, centering and measured taste work in Chromium | **Not run** | `sh start test` |
+| | Interactive components of a Next.js app load without its build | Met, for the five apps we tried | 133 of 133 files, and 53 before. Eight were also used. [Which, and the limits](EVIDENCE.md#nextjs-apps) |
 | 5 | It works on macOS and Windows | **Not run** | |
 | 6 | The Chrome extension works on GitHub's live pages | **Not run** | Tested on copies written by hand |
 | 7 | The GitHub workflows run | **Not run** | They have to be copied into `.github/workflows` first |
@@ -25,7 +26,7 @@ This is the bar. It was written after most of the work, so read it as a list of 
 | 14 | The first run doesn't fail a project for what was already there | Met | The baseline |
 | 15 | Nothing is added to what people download | Met | The same bytes with and without promises |
 | 16 | A build doesn't get more than 10 seconds slower for 2,000 files | Met | 6 seconds at most for 2,102 files. The 10 is ours |
-| 17 | A case that couldn't be tried is never shown as a pass | Met | Tests for each kind |
+| 17 | A case that couldn't be tried is never shown as a pass | Met, except in a browser | Tests for each kind. This page said "met" once before, and that was wrong: a promise about a popup that never opened was shown as kept. [What changed](EVIDENCE.md#a-promise-that-was-never-tried). Rules in `layout` don't say yet when their case never came up |
 | 18 | What it runs, writes and sends is written down | Met | [SECURITY.md](SECURITY.md) |
 | 19 | Someone other than its makers has looked for security problems | **Not run** | |
 | | **It can be kept** | | |

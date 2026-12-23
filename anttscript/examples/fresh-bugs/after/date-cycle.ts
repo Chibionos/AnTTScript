@@ -7,6 +7,6 @@ const summer = (day: number) => (day < 3 ? 2 : 1);
 export const shown = (d: Local): number => d.hour - (d.offset ?? summer(d.day)) + summer(d.day);
 
 export function nextDay(d: Local): Local {
-  ensures<Local>({ sameTimeOfDay: r => r.offset === null || shown(r) === r.hour });
+  ensures<Local>({ sameTimeOfDay: r => shown(r) === r.hour });
   return { ...d, offset: null, day: d.day === 1 ? 2 : 3 };
 }

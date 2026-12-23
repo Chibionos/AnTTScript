@@ -176,7 +176,7 @@ export default [antt.configs.recommended];
 
 [`ci/for-your-project.yml`](ci/for-your-project.yml) is a GitHub workflow to copy into your project.
 
-For Next.js and other builds, put `antt quick && ` before the build command. It does the same checks and stops on the same things.
+For Next.js and other builds, put `antt quick && ` before the build command. It does the same checks and stops on the same things. Client components of a Next.js app also work with [`life`](LIFE.md#nextjs).
 
 ## Writing promises
 
@@ -223,7 +223,7 @@ npx antt look examples/shop/src ready          # one look as a PNG, for an AI to
 npx antt strip file.ts                         # the file with its promises removed
 ```
 
-`antt check` ends with 0 when all was kept, 1 when something broke, 2 when something couldn't be checked, and 3 when a changed picture or a question of taste waits for a person. It lists what wasn't kept, and `--verbose` lists the rest.
+`antt check` ends with 0 when all was kept, 1 when something broke, 2 when something couldn't be checked, and 3 when a changed picture or a question of taste waits for a person. It lists what wasn't kept, and `--verbose` lists the rest. A promise whose case never came up counts as not checked, and never as kept.
 
 **Each promise says what stands behind it:** proved, checked on cases, read in the code, run in a browser, judged by a model or approved by a person. One that needs a browser isn't verified until a browser has run it, and lapses when the component, its fonts, its tokens or the browser change. [How that works, and how taste fits in](TASTE.md)
 

@@ -15,6 +15,8 @@ export interface Config {
   off: Record<string, string>;
   /** Whether a server draws the first page. Left out, it's worked out from the code. */
   server?: boolean;
+  /** Public settings that the build writes into the page, for a machine without the project's `.env` files. Never a secret. */
+  env?: Record<string, string>;
   /** What to measure on every screen that a contract draws. */
   measures?: Measures;
   /** A model that compares new screens with the examples in `antt.taste`. */
@@ -41,9 +43,10 @@ export function readConfig(dir: string): { config: Config; root: string } {
   if (!at) return { config, root: above(dir, "package.json") ?? resolve(dir) };
   const file = join(at, configName), raw = parse(file), wrong = (why: string) => { throw new ConfigError(`${file}: ${why}`); };
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) wrong("it has to hold an object");
-  for (const k of Object.keys(raw)) if (!["$schema", "exclude", "off", "server", "measures", "judge"].includes(k)) wrong(`it doesn't know "${k}". It knows exclude, off, server, measures and judge`);
+  for (const k of Object.keys(raw)) if (!["$schema", "exclude", "off", "server", "env", "measures", "judge"].includes(k)) wrong(`it doesn't know "${k}". It knows exclude, off, server, env, measures and judge`);
   if (raw.exclude !== undefined && !(Array.isArray(raw.exclude) && raw.exclude.every((x: unknown) => typeof x === "string"))) wrong("exclude has to be a list of paths");
   if (raw.server !== undefined && typeof raw.server !== "boolean") wrong("server has to be true or false");
+  if (raw.env !== undefined && !(typeof raw.env === "object" && raw.env !== null && Object.entries(raw.env).every(([k, v]) => /^\w+$/.test(k) && typeof v === "string"))) wrong("env has to be names with text");
   const odd = (raw.measures !== undefined && wrongMeasures(raw.measures)) || (raw.judge !== undefined && wrongJudge(raw.judge));
   if (odd) wrong(odd);
   for (const [k, v] of Object.entries(raw.off ?? {})) {

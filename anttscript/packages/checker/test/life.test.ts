@@ -11,10 +11,11 @@ import type { LifeRule } from "anttscript";
 /** jsdom doesn't start inside Bun, so there only the last test runs: that this is said, and isn't a pass. */
 const inBun = !!process.versions.bun, test = (inBun ? () => {} : anywhere) as typeof anywhere;
 const fixtures = join(import.meta.dirname, "fixtures"), examples = resolve(import.meta.dirname, "../../../examples/life");
-async function given(view: string, life: string) {
+async function given(view: string, life: string, more: Record<string, string> = {}) {
   mkdirSync(fixtures, { recursive: true });
   const dir = mkdtempSync(join(fixtures, "life-"));
   try {
+    for (const [name, text] of Object.entries(more)) { mkdirSync(join(dir, name, ".."), { recursive: true }); writeFileSync(join(dir, name), text); }
     writeFileSync(join(dir, "View.tsx"), `import * as React from "react"; import { createPortal } from "react-dom"; const { useEffect, useId, useRef, useState } = React; void createPortal; void useEffect; void useId; void useRef; void useState;\n${view}`);
     writeFileSync(join(dir, "View.contract.tsx"), `import { contract } from "anttscript"; import { View } from "./View.tsx"; export default contract(View as any, { life: ${life} });`);
     return await checkLife(join(dir, "View.contract.tsx"));
@@ -105,4 +106,70 @@ test("the page's globals are gone afterwards", () => { assert.equal(typeof (glob
 if (inBun) anywhere("in Bun, a component isn't checked, and that is said", async () => {
   const [r] = await checkLife(join(examples, "src/Combobox.contract.ts"));
   assert.equal(r!.status, "not checked"); assert.match(r!.why!, /doesn't start under Bun/);
+});
+
+/** A popup library that looks for a page once, when it loads, as Radix and Base UI do. */
+const popup = `const React = require("react"), { createPortal } = require("react-dom"); const page = !!globalThis.document;
+exports.Popup = ({ open, children }) => (page && open ? createPortal(React.createElement("div", { role: "dialog", "data-part": "box" }, children), document.body) : null);`;
+const dialog = (extra = "") => `import { Popup } from "popup-kit"; export function View() { const [open, set] = useState(false); return <><button type="button" data-part="open" onClick={() => set(true)}>Open</button><Popup open={open}><button type="button" data-part="close" onClick={() => set(false)}>Close</button></Popup></>; }${extra}`;
+const kit = { "node_modules/popup-kit/package.json": `{ "main": "index.js" }`, "node_modules/popup-kit/index.js": popup };
+test("a popup from a package that looks for a page as it loads does open, and its promises are tried", async () => {
+  const life = (rule: string) => `{ starts: { one: {} }, acts: { open: p => p.press("open"), close: p => p.press("close") }, keeps: { rule: ${rule} } }`;
+  const good = await given(dialog(), life(`(page, acts) => acts.at(-1) !== "open" || page.has("box")`), kit), bad = await given(dialog(), life(`page => !page.has("box") || page.text("box") === "nothing"`), kit);
+  assert.equal(good.find(r => r.promise === "rule")!.status, "checked"); assert.match(good.find(r => r.promise === lifeRules.focus)!.why!, /"close" had the focus, and now nothing does/);
+  assert.equal(bad.find(r => r.promise === "rule")!.status, "broken");
+});
+test("a rule whose case never came up is not checked, whatever hides it", async () => {
+  const view = `export function View({ onPick }: { onPick(): void }) { const [n, set] = useState(0); return <button type="button" data-part="b" onClick={() => set(1)}>{n}</button>; }`;
+  const r = await given(view, `{ starts: { one: { onPick() {} } }, acts: { press: p => p.press("b"), gone: p => p.press("menu") }, keeps: {
+    guarded: page => !page.has("menu") || page.focused("menu"),
+    returns: page => { if (page.text("b") !== "7") return true; return page.disabled("b"); },
+    unguarded: page => page.count("[role=menu]") <= 1,
+    met: page => page.text("b") !== "1" || page.has("b"),
+    never: page => page.absent("menu"),
+  }, calls: { real: log => log.every(c => c.args.length === 0) } }`);
+  const of = (p: string) => r.find(x => x.promise === p)!;
+  for (const p of ["guarded", "returns", "unguarded", "real", "the act gone"]) assert.equal(of(p).status, "not checked", p);
+  assert.match(of("returns").why!, /reaches `return page\.disabled\("b"\);`, on line \d+\. Either the case never came up/); assert.match(of("unguarded").why!, /"\[role=menu\]", and that was never on the page/); assert.match(of("real").why!, /never came up/); assert.match(of("the act gone").why!, /"menu" was never there, or was always disabled/);
+  for (const p of ["met", "never"]) assert.equal(of(p).status, "checked", p);
+});
+test("a rule that is met from one start and not from another counts as met", async () => {
+  const r = await given(`export function View({ open }: { open: boolean }) { return open ? <p data-part="note">Hi</p> : null; }`, `{ starts: { shut: { open: false }, open: { open: true } }, keeps: { says: page => !page.has("note") || page.text("note") === "Hi" } }`);
+  assert.deepEqual(r.filter(x => x.promise === "says").map(x => x.status), ["checked", "checked"]);
+});
+test("today is the same day on the server and on the page, and a clock with seconds isn't", async () => {
+  const at = (how: string) => given(`export function View() { return <p>{${how}}</p>; }`, `{ starts: { one: {} } }`);
+  assert.equal((await at(`new Date().toDateString()`)).find(r => r.promise === lifeRules.server)!.status, "checked");
+  assert.equal((await at(`new Date().toISOString()`)).find(r => r.promise === lifeRules.server)!.status, "broken");
+});
+test("React's own listeners on a portal aren't a leak, and one that the component forgets is", async () => {
+  const life = `{ starts: { one: {} }, acts: { open: p => p.press("open") } }`;
+  assert.equal((await given(dialog(), life, kit)).find(r => r.promise === lifeRules.leftovers)!.status, "checked");
+  assert.equal((await given(dialog().replace("return <>", "useEffect(() => { document.body.addEventListener('scroll', () => {}); }, []); return <>"), life, kit)).find(r => r.promise === lifeRules.leftovers)!.status, "broken");
+});
+test("hiding and showing may change the order of attributes, and not what they say", async () => {
+  const view = (last: string) => `export function View() { const ref = useRef<HTMLParagraphElement>(null); useEffect(() => { const e = ref.current!; e.removeAttribute("title"); e.setAttribute("title", ${last}); }); return <p ref={ref} title="a" lang="en" onClick={() => {}}>Hi</p>; }`;
+  assert.equal((await given(view(`"a"`), `{ starts: { one: {} } }`)).find(r => r.promise === lifeRules.hidden)!.status, "checked");
+});
+test("nobody can press what an open dialog blocks", async () => {
+  const r = await given(`export function View() { const [open, set] = useState(false); return <><div inert={open}><button type="button" data-part="open" onClick={() => set(true)}>Open</button></div>{open && <p role="dialog" data-part="box">Hi</p>}</>; }`, `{ starts: { one: {} }, acts: { open: p => p.press("open") }, keeps: { once: (page, acts) => acts.length < 2 } }`);
+  assert.equal(r.find(x => x.promise === "once")!.status, "checked");
+});
+test("a wait lets a frame, an answer and a timer follow each other, and goes no further than it says", async () => {
+  const view = `export function View() { const [open, set] = useState(true); const close = () => { requestAnimationFrame(() => { Promise.resolve().then(() => { setTimeout(() => { EventTarget.prototype.dispatchEvent.call(document.body, new Event("gone")); set(false); }, 100); }); }); }; return <><button type="button" data-part="close" onClick={close}>Close</button>{open && <p data-part="box">Hi</p>}</>; }`;
+  const after = async (ms: number) => (await given(view, `{ starts: { one: {} }, acts: { close: p => { p.press("close"); p.wait(${ms}); } }, keeps: { closes: (page, acts) => !acts.length || !page.has("box") } }`)).find(r => r.promise === "closes")!.status;
+  assert.equal(await after(200), "checked"); assert.equal(await after(50), "broken");
+});
+test("a package that listens to the page from the moment it loads hears every page", async () => {
+  const kit = { "node_modules/remembers/package.json": `{ "main": "index.js" }`, "node_modules/remembers/index.js": `let last = null; if (globalThis.document) document.addEventListener("click", e => { last = e.target; }, true); exports.back = () => last && last.focus();` };
+  const view = (back: string) => `import { back } from "remembers"; export function View() { const [open, set] = useState(false); useEffect(() => { if (open) document.getElementById("in")!.focus(); }, [open]); return <><button type="button" data-part="open" onClick={() => set(true)}>Open</button>{open && <input id="in" aria-label="In" onKeyDown={e => { if (e.key === "Escape") { set(false); setTimeout(() => { ${back} }, 0); } }} />}</>; }`;
+  const life = `{ starts: { one: {} }, acts: { open: p => p.press("open"), escape: p => p.key("Escape") }, keeps: { back: (page, acts) => acts.join() !== "open,escape" || page.focused("open") } }`;
+  assert.deepEqual((await given(view("back();"), life, kit)).filter(r => r.status !== "checked"), []);
+  assert.equal((await given(view(""), life, kit)).find(r => r.promise === "back")!.status, "broken");
+});
+test("one listener that a package shares isn't a leak, and one for each use is", async () => {
+  const kit = (body: string) => ({ "node_modules/keys/package.json": `{ "main": "index.js" }`, "node_modules/keys/index.js": `let on = false; exports.useKeys = () => { require("react").useEffect(() => { ${body} }, []); };` });
+  const view = `import { useKeys } from "keys"; function Row() { useKeys(); return <i>x</i>; } export function View() { return <><Row /><Row /></>; }`, life = `{ starts: { one: {} } }`;
+  assert.equal((await given(view, life, kit(`if (!on || on !== document) { on = document; document.addEventListener("keydown", () => {}); }`))).find(r => r.promise === lifeRules.leftovers)!.status, "checked");
+  assert.equal((await given(view, life, kit(`document.addEventListener("keydown", () => {});`))).find(r => r.promise === lifeRules.leftovers)!.status, "broken");
 });

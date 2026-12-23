@@ -72,6 +72,8 @@ export interface Person {
 /** The component on a page, as a person finds it. */
 export interface Page {
   has(part: string): boolean;
+  /** For a part that should never be there. A rule about a part that never shows up isn't kept, it is not checked, and this says that its absence is the point. */
+  absent(part: string): boolean;
   count(part: string): number;
   text(part: string): string;
   /** The text of every part that fits, in order. */

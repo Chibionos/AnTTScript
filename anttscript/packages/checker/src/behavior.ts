@@ -6,6 +6,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
 import * as esbuild from "esbuild";
+import { neverRan, regionsOf, sayUnmet } from "./cover.ts";
+import { bundleFor } from "./load.ts";
 import { recorderPath, typesPath, workFolder } from "./paths.ts";
 import ts from "ts-ast";
 import { functionName, imported, instrument, isAsync, lineOf, lint, parse, promiseCall, topLevel } from "./source.ts";
@@ -51,24 +53,28 @@ export function program(files: string[]): ts.Program {
   });
 }
 
+/** What Node says when it can't take a file or a package as it is, though a bundler can. */
+const needsBundler = /No loader is configured|Could not resolve|Cannot find (module|package)|is not supported resolving ES modules|not defined by "exports"|Unknown file extension|does not provide an export named|Cannot use import statement|Unexpected token 'export'|import\.meta\.env|Named export .* not found/;
 async function load(file: string, prog: ts.Program): Promise<Record<string, any>> {
-  const dir = workFolder(file);
+  const dir = workFolder(file), own: esbuild.Plugin = { name: "antt", setup(b) {
+    b.onResolve({ filter: /^anttscript$/ }, () => ({ path: recorderPath }));
+    b.onLoad({ filter: /\.tsx?$/, namespace: "file" }, a => {
+      if (a.path.startsWith(dirname(recorderPath)) || /[\\/]node_modules[\\/]/.test(a.path)) return null;
+      const typed = prog.getSourceFile(a.path), text = typed ? exactText(typed, prog.getTypeChecker()) : readFileSync(a.path, "utf8");
+      if (a.path !== file && /^\s*["']use server["']/.test(text)) return null;
+      const extra = a.path === file ? `\nexport { recorded as __antt_recorded, RequiresBroken as __antt_RequiresBroken, EnsuresBroken as __antt_EnsuresBroken, Assumed as __antt_Assumed, ClaimBroken as __antt_ClaimBroken, TooLong as __antt_TooLong, Inexact as __antt_Inexact, run as __antt_run } from "anttscript";\nexport const __antt_names = { ${topLevel(parse(file, text)).join(", ")} };` : "";
+      return { contents: instrument(a.path, text) + extra, loader: a.path.endsWith("x") ? "tsx" : "ts", resolveDir: dirname(a.path) };
+    });
+  } };
   try {
     const out = join(dir, "run.mjs");
-    const built = await esbuild.build({
-      entryPoints: [file], bundle: true, format: "esm", platform: "node", target: "node22", write: false, logLevel: "silent", packages: "external", jsx: "automatic", outfile: out,
-      plugins: [{ name: "antt", setup(b) {
-        b.onResolve({ filter: /^anttscript$/ }, () => ({ path: recorderPath }));
-        b.onLoad({ filter: /\.tsx?$/ }, a => {
-          if (a.path.startsWith(dirname(recorderPath))) return null;
-          const typed = prog.getSourceFile(a.path), text = typed ? exactText(typed, prog.getTypeChecker()) : readFileSync(a.path, "utf8");
-          const extra = a.path === file ? `\nexport { recorded as __antt_recorded, RequiresBroken as __antt_RequiresBroken, EnsuresBroken as __antt_EnsuresBroken, Assumed as __antt_Assumed, ClaimBroken as __antt_ClaimBroken, TooLong as __antt_TooLong, Inexact as __antt_Inexact, run as __antt_run } from "anttscript";\nexport const __antt_names = { ${topLevel(parse(file, text)).join(", ")} };` : "";
-          return { contents: instrument(a.path, text) + extra, loader: a.path.endsWith("x") ? "tsx" : "ts", resolveDir: dirname(a.path) };
-        });
-      } }],
-    });
+    const built = await esbuild.build({ entryPoints: [file], bundle: true, format: "esm", platform: "node", target: "node22", write: false, logLevel: "silent", packages: "external", jsx: "automatic", outfile: out, plugins: [own] });
     writeFileSync(out, built.outputFiles[0]!.text);
     return await import(pathToFileURL(out).href);
+  } catch (e) {
+    if (!needsBundler.test(String((e as Error)?.message ?? e))) throw e;
+    const made = await bundleFor(file, "server", [own]);
+    try { return await made.load(); } finally { made.done(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -133,6 +139,7 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
 
   const runs = [...names.values()].some(n => !["contract", "effects", "once", "atMostOnce", "take", "Once", "AtMostOnce", "Borrowed", "Sendable", "lend"].includes(n));
   if (!runs) return { outcomes, problems, assumed };
+  const ran = (globalThis.__antt_ran = new Set<string>());
   const mod = await load(file, prog), real = mod.__antt_names as Record<string, any>, rec = mod.__antt_recorded(file) as import("anttscript/recorder").Recorded;
   const run = mod.__antt_run as typeof import("anttscript/recorder").run;
   const rules = new Map<string, Record<string, (v: any) => boolean>>();
@@ -190,11 +197,23 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
   /** A number that picks or counts items is whole, even where nobody wrote that down. */
   const counts = (f: Fn, name: string): boolean => /^(i|j|k|n|index|count|page|row|col|column|at|from|to)$/.test(name)
     || new RegExp(String.raw`\[\s*${name}\s*[\]+-]|\b${name}\s*(<=?|>=?|===)\s*[\w.?!]+\.length\b|\.(slice|splice|at|with|toSpliced|repeat)\([^)]*\b${name}\b`).test(f.getText(sf));
+  /** The words that the function itself compares with. A case that only one of them starts is never met by chance. */
+  const spoken = (f: Fn): string[] => {
+    const out = new Set<string>(), seen = new Set<ts.Node>();
+    const visit = (n: ts.Node): void => {
+      if (ts.isStringLiteralLike(n) && n.text.length < 40 && !(ts.isCallExpression(n.parent) && promiseCall(n.parent, names))) out.add(n.text);
+      // One step out, to a list or a table that it looks things up in.
+      if (ts.isIdentifier(n)) { const d = checker.getSymbolAtLocation(n)?.valueDeclaration; if (d && ts.isVariableDeclaration(d) && d.getSourceFile() === sf && d.initializer && !ts.isFunctionLike(d.initializer) && !seen.has(d)) { seen.add(d); visit(d.initializer); if (ts.isObjectLiteralExpression(d.initializer)) for (const p of d.initializer.properties) if (p.name) out.add(ts.isStringLiteralLike(p.name) ? p.name.text : p.name.getText(sf)); } }
+      ts.forEachChild(n, visit);
+    };
+    visit(f);
+    return [...out].slice(0, 12);
+  };
   /** Text and numbers that small ones don't stand for: `$&` in a replacement, a letter that takes four units, and tenths that don't add up. */
   const oddOnes = (f: Fn, v: Values): unknown[][] => {
     const flags = f.parameters.map(p => checker.getTypeAtLocation(p).flags), firsts = [...new Set([0, 1, 2, 3, 4].map(k => Math.min(v.size - 1, Math.floor((v.size * k) / 4))))].map(k => { const a = v.at(k); return Array.isArray(a) ? a : null; }).filter(a => a !== null), out: unknown[][] = [];
     for (const from of firsts) {
-      for (const [k, t] of flags.entries()) if (t & ts.TypeFlags.String) for (const s of ["$&", "👍🏽 ok"]) out.push(from.map((x, i) => (i === k ? s : x)));
+      for (const [k, t] of flags.entries()) if (t & ts.TypeFlags.String) for (const s of ["$&", "👍🏽 ok", ...spoken(f)]) out.push(from.map((x, i) => (i === k ? s : x)));
       const nums = flags.flatMap((t, k) => (t & ts.TypeFlags.Number && !counts(f, f.parameters[k]!.name.getText(sf)) ? [k] : [])).slice(0, 3), few = [0, 1, 0.1, 0.3, 0.7];
       for (let i = 0; i < (nums.length ? few.length ** nums.length : 0); i++) { const a = [...from]; nums.forEach((k, n) => { a[k] = few[Math.floor(i / few.length ** n) % few.length]; }); if (nums.some(k => !Number.isInteger(a[k]))) out.push(a); }
     }
@@ -394,6 +413,15 @@ export async function checkBehavior(file: string, prog: ts.Program = program([fi
       }
       return { ...base, status: "checked", cases, all: all && !front.length };
     });
+  }
+  // A rule that held only because its case never came up isn't kept. It wasn't tried.
+  const unmet = neverRan(regionsOf(sf), ran);
+  for (const o of [...outcomes]) {
+    if (o.status !== "checked" || o.read) continue;
+    const mine = unmet.filter(r => (r.kind === "law" ? o.about === "law" && o.promise === r.rule : r.kind === "keeps" ? o.promise.includes(`keeps ${r.owner}`) : r.owner === o.about && o.promise.split(", ").includes(r.rule)));
+    if (!mine.length) continue;
+    const rules = new Map(mine.map(r => [r.kind === "keeps" ? `keeps ${r.owner}` : r.rule, r])), left = o.promise.split(", ").filter(p => !rules.has(p));
+    outcomes.splice(outcomes.indexOf(o), 1, ...(left.length && o.about !== "law" && !/^keeps .* after every run/.test(o.promise) ? [{ ...o, promise: left.join(", ") }] : []), ...[...rules].map(([p, r]): Outcome => ({ ...o, promise: o.promise.startsWith(`${p} after`) ? o.promise : p, status: "not checked", all: false, why: r.kind === "keeps" ? `"${r.rule}": ${sayUnmet(r)}` : sayUnmet(r) })));
   }
   return { outcomes: outcomes.sort((a, b) => a.line - b.line), problems, assumed };
 }

@@ -34,6 +34,7 @@ These won't change without a new minor version and a line in the changelog.
 | React | 18 and 19 | `life`, with 18 and 19. "Hidden and shown again" needs 19.2 |
 | jsdom | 26, 29 and 31 | `life` |
 | TypeScript in your project | Any. The checker brings its own | The types were tried with 7 |
+| Next.js | 13 to 16, client components | `life`, with stand-ins. 133 files from five apps load. [The limits](LIFE.md#nextjs) |
 | Vite | 6, 7 and 8 | Tests on 8. On 6.4 and 7.3, a bad and a good build tried by hand |
 | ESLint | 9 and 10 | Tests on 10. On 9.39, one file tried by hand |
 | Systems | Linux | Not tried on macOS or Windows |

@@ -11,6 +11,7 @@ import * as esbuild from "esbuild";
 import type { Outcome } from "./behavior.ts";
 import type { ContractResult } from "./contracts.ts";
 import { browserFile, cssPath, fontFile, packagesNearby } from "./paths.ts";
+import { actions, plainFiles, publicSettings, webParts } from "./load.ts";
 import { ConfigError } from "./project.ts";
 import type { AnttReport } from "./report.ts";
 
@@ -39,7 +40,7 @@ const slash = (p: string) => p.split(sep).join("/"), require = createRequire(imp
 export async function fingerprint(contract: string, root: string, settings: unknown = null): Promise<Rests> {
   const at = resolve(contract), built = await esbuild.build({
     entryPoints: [at], absWorkingDir: resolve(root), bundle: true, format: "esm", write: false, outdir: "out", metafile: true, jsx: "automatic", logLevel: "silent", conditions: ["browser"], nodePaths: packagesNearby(),
-    define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" },
+    define: { ...publicSettings(at), "process.env.NODE_ENV": '"production"' }, loader: plainFiles, plugins: [webParts(resolve(root), true), actions(resolve(root))],
   });
   const parts: Record<keyof Rests, string[]> = { component: [], contract: [], tokens: [], fonts: [], packages: [], checker: [] };
   for (const f of Object.keys(built.metafile.inputs).map(i => resolve(root, i)).filter(existsSync).sort()) {

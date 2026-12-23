@@ -16,6 +16,8 @@ Code that is checked runs in Node with your rights, as it does in any test runne
 
 In Chromium, pages can't reach the network: every request that isn't for the page itself is refused.
 
+To load a component as its bundler would, the checker reads `.env`, `.env.local`, `.env.development` and `.env.development.local`. It takes only names that start with `NEXT_PUBLIC_` or `VITE_`, which end up in the page anyway, and leaves every other line alone. `antt check` still runs your code, and your code can read what it likes.
+
 ## What it writes
 
 - `antt init` writes `antt.config.json`, `antt.baseline.json`, a script in `package.json`, a line in `.gitignore` and `.claude/skills/anttscript/SKILL.md`. `--dry-run` lists them first.

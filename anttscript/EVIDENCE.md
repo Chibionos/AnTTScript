@@ -81,7 +81,49 @@ On a machine with 4 cores:
 | Added to a Vite build of Outline, 2,102 files | 5.7 to 6 seconds at most. The bundle was built without its packages, so a real build is longer and hides more of this |
 | Added to what the browser downloads | Nothing. The built files are the same to the byte |
 | One component with `life`, 5 acts and 2 starts | about 3 seconds |
+| One with a popup from Radix or Base UI | 6 to 8 seconds with 5 acts and 1 start. About a minute with 7 acts and 5 starts |
 | Memory | up to about 800 MB for `antt check` with `life` |
+
+## A promise that was never tried
+
+On December 22, 2026, a trial on real components showed that `life` said "kept" about dialogs, menus and lists that had never opened. Two faults stood behind it:
+
+- Radix and Base UI look for a page once, as they load, and the checker loaded them before there was one. So their popups drew nothing.
+- A rule like "when it's open, the focus is inside" holds for something that never opens, and nothing said so.
+
+Both are fixed. Packages now load with a page there, and a rule whose case never came up is **not checked**, for functions, types, laws, claims and components. Then we ran again what this page and the examples rest on:
+
+| | Before | Now |
+| --- | --- | --- |
+| New bugs that promises catch | 9 of 40 | 9 of 40 |
+| First bugs that promises catch | 13 of 40 | 13 of 40 |
+| Constructs whose example passes, with a broken twin that is caught | 42 | 42 |
+| Examples with a part that never ran | 2, shown as kept | 0 |
+
+The two were `date-cycle`, one of the nine, and `sort-menu`, a construct. `date-cycle` had half a rule that its own data never reached. The rule is now stricter and still catches the bug. For `sort-menu` the checker never tried the word that the code looks for, and now it does. The scores for `antt rules` don't change, because it only reads code.
+
+The three bugs of the nine that `life` holds are in components with a made-up popup inside, so the first fault didn't touch them.
+
+Older reports of your own may be too kind. Run `antt check` again on any contract about a popup.
+
+## Next.js apps
+
+A file "loads" when the checker can run it with its packages. We took every file that starts with `"use client"` in five open source apps, as they were on December 22, 2026:
+
+| App | Files | Loaded before | Load now |
+| --- | --- | --- | --- |
+| [taxonomy](https://github.com/shadcn-ui/taxonomy) | 42 | 4 | 42 |
+| [chatbot](https://github.com/vercel/chatbot) | 57 | 39 | 57 |
+| [commerce](https://github.com/vercel/commerce) | 15 | 3 | 15 |
+| [saas-starter](https://github.com/nextjs/saas-starter) | 12 | 6 | 12 |
+| [next-learn](https://github.com/vercel/next-learn), the finished dashboard | 7 | 1 | 7 |
+| **All** | **133** | **53** | **133** |
+
+Node can't find `next/link` and the like by itself, and that stopped most of them. These five are what the fix was made with, so a new app may do worse. taxonomy needed one public setting in its `.env` first.
+
+Loading isn't using. We wrote contracts for eight components from four of the apps: a search box, page links, a mobile menu, a picture gallery, a theme menu, two sign-in forms and a main menu. All eight ran, and using them showed one more false alarm, about the focus after Headless UI closes a menu. It is fixed. For the three from taxonomy, the first page from a server couldn't be compared, because that copy needs the app's secret settings.
+
+What stays out: a server action never answers here, `async` Server Components don't run, and no part of Next.js itself is tested.
 
 ## The skill
 

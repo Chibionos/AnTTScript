@@ -11,7 +11,7 @@ const ext = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
 export const recorderPath = require.resolve("anttscript/recorder");
 export const typesPath = require.resolve("anttscript").replace(/\.js$/, ".d.ts");
 export const cssPath = require.resolve("anttscript/antt.css");
-export const browserFile = (name: "frame" | "sweep" | "drawn"): string => resolve(here, "../browser", name + ext);
+export const browserFile = (name: "frame" | "sweep" | "drawn" | "next"): string => resolve(here, "../browser", name + ext);
 export const quickWorker = resolve(here, "quick-worker" + ext);
 export const fontFile = (weight: number): string => require.resolve(`@fontsource/inter/files/inter-latin-${weight}-normal.woff2`);
 /** A folder for files that have to sit inside the project, so that its own packages are found. `.gitignore` lists it. */
