@@ -173,3 +173,15 @@ test("one listener that a package shares isn't a leak, and one for each use is",
   assert.equal((await given(view, life, kit(`if (!on || on !== document) { on = document; document.addEventListener("keydown", () => {}); }`))).find(r => r.promise === lifeRules.leftovers)!.status, "checked");
   assert.equal((await given(view, life, kit(`document.addEventListener("keydown", () => {});`))).find(r => r.promise === lifeRules.leftovers)!.status, "broken");
 });
+test("a rule knows which start it is in", async () => {
+  const r = await given(`export function View({ n, onGo }: { n: number; onGo(n: number): void }) { return <button type="button" data-part="b" onClick={() => onGo(n)}>{n}</button>; }`, `{ starts: { one: { n: 1, onGo() {} }, two: { n: 2, onGo() {} } }, acts: { go: p => p.press("b") }, keeps: { right: (page, _acts, start) => page.text("b") === (start === "one" ? "1" : "2"), wrong: (page, _acts, start) => start === "one" || page.text("b") === "1" }, calls: { own: (log, start) => log.every(c => c.args[0] === (start === "one" ? 1 : 2)) } }`);
+  assert.deepEqual(r.filter(x => x.status !== "checked").map(x => [x.promise, x.start]), [["wrong", "two"]]);
+});
+test("typing, clearing and pasting say what they are, as a browser does", async () => {
+  const r = await given(`export function View() { const [seen, set] = useState<string[]>([]); return <><input aria-label="Text" onInput={e => { const how = (e.nativeEvent as InputEvent).inputType; set(s => [...s, how]); }} /><p data-part="seen">{seen.join()}</p></>; }`, `{ starts: { one: {} }, acts: { type: p => p.type("Text", "a"), paste: p => p.paste("Text", "b") }, keeps: { says: (page, acts) => page.text("seen") === ({ "": "", type: "insertText", paste: "insertFromPaste", "type,type": "insertText,deleteContentBackward,insertText", "type,paste": "insertText,insertFromPaste" }[acts.join()] ?? page.text("seen")) } }`);
+  assert.deepEqual(r.filter(x => x.promise === "says").map(x => x.status), ["checked"]);
+});
+test("hiding a component, or Strict Mode, breaks only the rule that is about it", async () => {
+  const r = await given(`export function View({ onOpen }: { onOpen(): void }) { useEffect(() => { onOpen(); }, []); return <p>Hi</p>; }`, `{ starts: { one: { onOpen() {} } }, calls: { opensOnce: log => log.length === 1 } }`);
+  assert.equal(r.find(x => x.promise === "opensOnce")!.status, "checked"); assert.equal(r.find(x => x.promise === lifeRules.twice)!.status, "broken");
+});

@@ -107,8 +107,10 @@ export async function checkLife(file: string): Promise<LifeResult[]> {
             if (pages.size < 600) pages.add(w.document.body.innerHTML);
             for (const [k, why] of inspect(w.document, hadFocus)) breaks(lifeRules[k], so, why);
             if (errors.length) { breaks(lifeRules.errors, so, first(errors)); return false; }
-            for (const [k, rule] of Object.entries(life.keeps ?? {})) { const page = pageOf(w.document, (p, there) => { const seen = askedFor.get(k) ?? askedFor.set(k, new Map()).get(k)!; seen.set(p, there || seen.get(p) === true); }); let ok: unknown; try { ok = rule(page, so); } catch (e) { ok = null; breaks(k, so, `the rule itself throws: ${(e as Error).message}`); } if (ok === false) breaks(k, so, `the page is then ${short(host.innerHTML)}`); }
-            for (const [k, rule] of Object.entries(life.calls ?? {})) if (rule(log) !== true) breaks(k, so, `it had called ${log.map(c => `${c.name}(${c.args.map(shown).join(", ").slice(0, 60)})`).join(", ") || "nothing"}`);
+            // Strict Mode and hiding have rules of their own. What someone promised is about the component as it is used.
+            if (how.strict || how.hide) return true;
+            for (const [k, rule] of Object.entries(life.keeps ?? {})) { const page = pageOf(w.document, (p, there) => { const seen = askedFor.get(k) ?? askedFor.set(k, new Map()).get(k)!; seen.set(p, there || seen.get(p) === true); }); let ok: unknown; try { ok = rule(page, so, start); } catch (e) { ok = null; breaks(k, so, `the rule itself throws: ${(e as Error).message}`); } if (ok === false) breaks(k, so, `the page is then ${short(host.innerHTML)}`); }
+            for (const [k, rule] of Object.entries(life.calls ?? {})) if (rule(log, start) !== true) breaks(k, so, `it had called ${log.map(c => `${c.name}(${c.args.map(shown).join(", ").slice(0, 60)})`).join(", ") || "nothing"}`);
             return true;
           };
           await settle();
@@ -288,11 +290,11 @@ function person(w: World): Person {
   const off = (e: Element) => (e as HTMLButtonElement).disabled === true || !!e.closest("fieldset[disabled]");
   const mouse = (e: Element, type: string) => { const C = /^pointer/.test(type) ? win.PointerEvent ?? win.MouseEvent : win.MouseEvent; return e.dispatchEvent(new C(type, { bubbles: !/enter|leave/.test(type), cancelable: true, composed: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, view: win })); };
   const focusable = (e: Element | null): HTMLElement | null => (!e ? null : e.matches("button,a[href],input,textarea,select,summary,[tabindex],[contenteditable]") && !off(e) ? (e as HTMLElement) : focusable(e.parentElement));
-  const setText = (e: HTMLInputElement, v: string) => { Object.getOwnPropertyDescriptor(e.tagName === "TEXTAREA" ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype, "value")!.set!.call(e, v); e.dispatchEvent(new win.InputEvent("input", { bubbles: true, data: v.at(-1) ?? null })); };
+  const setText = (e: HTMLInputElement, v: string, how = "insertText") => { Object.getOwnPropertyDescriptor(e.tagName === "TEXTAREA" ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype, "value")!.set!.call(e, v); e.dispatchEvent(new win.InputEvent("input", { bubbles: true, inputType: how, data: how === "insertText" ? v.at(-1) ?? null : null })); };
   return {
     press(p) { const e = at(p); if (off(e) || !reachable(e)) throw new CantAct(p); mouse(e, "pointerdown"); if (mouse(e, "mousedown")) { const f = focusable(e); if (f) f.focus(); else (d.activeElement as HTMLElement | null)?.blur?.(); } mouse(e, "pointerup"); mouse(e, "mouseup"); if (e.isConnected) mouse(e, "click"); },
-    type(p, text) { const e = at(p) as HTMLInputElement; if (off(e) || e.readOnly) throw new CantAct(p); e.focus(); setText(e, ""); for (const c of text) setText(e, e.value + c); },
-    paste(p, text) { const e = at(p) as HTMLInputElement; if (off(e) || e.readOnly) throw new CantAct(p); e.focus(); const E = win.ClipboardEvent ?? win.Event, paste = new E("paste", { bubbles: true, cancelable: true }); Object.defineProperty(paste, "clipboardData", { value: { getData: () => text, types: ["text/plain"], files: [], items: [] } }); if (e.dispatchEvent(paste)) setText(e, e.value + text); },
+    type(p, text) { const e = at(p) as HTMLInputElement; if (off(e) || e.readOnly) throw new CantAct(p); e.focus(); if (e.value) setText(e, "", "deleteContentBackward"); for (const c of text) setText(e, e.value + c); },
+    paste(p, text) { const e = at(p) as HTMLInputElement; if (off(e) || e.readOnly) throw new CantAct(p); e.focus(); const E = win.ClipboardEvent ?? win.Event, paste = new E("paste", { bubbles: true, cancelable: true }); Object.defineProperty(paste, "clipboardData", { value: { getData: () => text, types: ["text/plain"], files: [], items: [] } }); if (e.dispatchEvent(paste)) setText(e, e.value + text, "insertFromPaste"); },
     key(key, how = {}) {
       const e = (d.activeElement ?? d.body) as HTMLElement, code = key === " " ? "Space" : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key;
       const send = (type: string) => e.dispatchEvent(new win.KeyboardEvent(type, { key, code, bubbles: true, cancelable: true, composed: true, shiftKey: !!how.shift, ctrlKey: !!how.ctrl, altKey: !!how.alt, metaKey: !!how.meta, isComposing: !!how.composing, repeat: !!how.held, ...(how.composing ? { keyCode: 229 } : {}) }));

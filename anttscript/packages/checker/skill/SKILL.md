@@ -74,7 +74,7 @@ The checker tries every order of up to three acts from each start. About eight a
 
 A component that is controlled, so its parent holds the value, needs a small parent in the contract file that keeps it. Otherwise nothing it reports ever comes back.
 
-A person can `press`, `type`, `paste`, `key`, `focus`, `hover` and `wait`. `key("Enter", { composing: true })` is a key that belongs to an input method, and `{ held: true }` one that repeats. A page can tell `has`, `count`, `text`, `texts`, `value`, `checked`, `disabled`, `attr`, `focused` and `absent`. `calls` sees every function in the props, whatever its name.
+A person can `press`, `type`, `paste`, `key`, `focus`, `hover` and `wait`. `key("Enter", { composing: true })` is a key that belongs to an input method, and `{ held: true }` one that repeats. A page can tell `has`, `count`, `text`, `texts`, `value`, `checked`, `disabled`, `attr`, `focused` and `absent`. `calls` sees every function in the props, whatever its name. Rules also get the name of the start they are in: `keeps` as the third argument, `calls` as the second.
 
  Find a part by its `data-part`, by a selector that starts with `#`, `.` or `[` (the page is `#root`, so `#root tbody tr` works), or by the name a screen reader gives it. Always include an empty start and one act that changes props, since many bugs live there.
 

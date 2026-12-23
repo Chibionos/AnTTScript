@@ -14,6 +14,7 @@ The first version for others to try. None of it is on npm.
 - **A promise whose case never came up is not checked.** Before, a rule about a menu that never opened was shown as kept. `page.absent("alert")` says that something must never be there.
 - **Popups from Radix, Base UI and Headless UI open.** Their packages load with a page there, and a wait lets frames, answers and timers follow each other.
 - **Next.js components load**, with stand-ins for `next/link`, `next/navigation` and the rest. `env` in `antt.config.json` gives settings.
+- Rules in `life` get the name of the start they are in. Typing says `insertText`, as a browser does. Strict Mode and hiding break only the rules that are about them.
 - `antt check` takes one contract file. The server and the page agree on the day. React's own listeners, and the order of attributes, no longer count as findings.
 - **A skill for coding agents.**
 - The checker also tries text with `$&`, an emoji and tenths. It knows the short folder names in `tsconfig.json`, and types with an index signature.

@@ -93,10 +93,10 @@ export interface Life<P> {
   starts: { readonly [name: string]: P };
   /** What a person can do. An act that can't be done, because its part isn't there, is skipped. */
   acts?: { readonly [name: string]: ((person: Person) => void) | { readonly props: Partial<P> } };
-  /** Rules that hold at the start and after every act. `acts` names what was done so far, the latest last. */
-  keeps?: { readonly [name: string]: (page: Page, acts: readonly string[]) => boolean };
+  /** Rules that hold at the start and after every act. `acts` names what was done so far, the latest last, and `start` names the start. */
+  keeps?: { readonly [name: string]: (page: Page, acts: readonly string[], start: string) => boolean };
   /** Rules about the calls it makes through its props, whatever their names. */
-  calls?: Rules<readonly Call[]>;
+  calls?: { readonly [name: string]: (log: readonly Call[], start: string) => boolean };
   /** Built-in rules that don't apply to this component, each with the reason. */
   except?: { readonly [K in LifeRule]?: string };
 }
